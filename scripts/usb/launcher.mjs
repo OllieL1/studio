@@ -4,8 +4,9 @@
  * Windows. Everything platform-specific is kept in this one file.
  *
  * 1. If Studio is already running, just open the browser.
- * 2. Otherwise start the server (bound to this computer only - nobody else on
- *    the network can reach it), wait until it can read the database, then open
+ * 2. Otherwise copy the database aside and check its log (walCheck.mjs), then
+ *    start the server (bound to this computer only - nobody else on the
+ *    network can reach it), wait until it can read the database, then open
  *    the browser.
  *
  * The server runs inside this same process, not as a child. On Windows a
@@ -21,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import http from "node:http";
 import net from "node:net";
 import { lookup } from "node:dns/promises";
+import { copyAtLaunch, scanWal } from "./walCheck.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url)); // .../studio
 // Fixed: the Google and Spotify sign-in redirects point here. Must match
@@ -144,8 +146,65 @@ if (existing?.app === "studio" && existing.mode === "development") {
     const port = (await portFree()) ? "free" : (say("Waiting for the last Studio to finish closing..."), await waitForPort());
     if (port === "studio") { say("Studio is already running - opening it."); openBrowser(); setTimeout(() => process.exit(0), 800); }
     else if (port === "busy") fail(`Something else is using port ${PORT}. Close it (or restart the computer) and try again.`);
-    else await start(server, dbFile);
+    else if (await guardDatabase(dirname(dbFile))) await start(server, dbFile);
   }
+}
+
+/** Reads one line from the console. */
+function ask() {
+  return new Promise((resolve) => {
+    process.stdin.resume();
+    process.stdin.once("data", (d) => { process.stdin.pause(); resolve(String(d).trim()); });
+  });
+}
+
+/**
+ * Before the server opens the database: copy it aside, and refuse to start
+ * if its log holds saved changes that SQLite would skip (see walCheck.mjs).
+ * Starting would write over them. Returns true when it's safe to start.
+ */
+async function guardDatabase(dataDir) {
+  const wal = join(dataDir, "studio.db-wal");
+  let scan = null;
+  try {
+    if (existsSync(wal)) scan = scanWal(readFileSync(wal));
+  } catch (e) {
+    say(`! Couldn't check the database log: ${e.message}`);
+  }
+  const stranded = !!scan?.stranded;
+
+  let copy = null;
+  try {
+    copy = copyAtLaunch(dataDir, { stranded });
+  } catch (e) {
+    // The copy is a safety net, not a reason to stop studying - unless
+    // there's stranded data, which only the copy would keep.
+    say(`! Couldn't copy the database before starting: ${e.message}`);
+  }
+
+  if (!stranded) return true;
+
+  say();
+  say("✗ Some of your recent changes didn't load.");
+  say();
+  say(`  The database log holds ${scan.stranded} saved change${scan.stranded === 1 ? "" : "s"} that come after a gap,`);
+  say("  usually left by the computer sleeping or the stick being pulled while");
+  say("  Studio was running. Starting Studio now would show older data and then");
+  say("  write over them.");
+  say();
+  if (copy) {
+    say("  Everything has been copied, untouched, to:");
+    say(`    ${copy}`);
+    say("  That copy is never deleted automatically. The changes can be pieced back");
+    say("  together from it (ask Claude Code - as was done after 27 Nov 2026).");
+  } else {
+    say("  The copy failed, so don't start Studio: copy studio/data off the stick first.");
+  }
+  say();
+  say(copy ? "  Press Enter to close, or type START and press Enter to start anyway." : "  Press Enter to close.");
+  const answer = await ask();
+  if (copy && answer.toUpperCase() === "START") return true;
+  process.exit(1);
 }
 
 async function start(server, dbFile) {

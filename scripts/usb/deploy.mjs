@@ -32,6 +32,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findStick, fingerprint, foldedCopy, isWindowsDrive, studioRunning } from "./stick.mjs";
+import { scanWal } from "./walCheck.mjs";
 import { applyResolutions, readResolutions } from "../queue/lib.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -197,6 +198,7 @@ info(`Node ${nodeVersion ?? "(unknown version)"} for Mac and Windows`);
 
 // Launchers.
 writeFileSync(join(DEST, "launcher.mjs"), readFileSync(join(REPO, "scripts/usb/launcher.mjs")));
+writeFileSync(join(DEST, "walCheck.mjs"), readFileSync(join(REPO, "scripts/usb/walCheck.mjs")));
 writeFileSync(join(STICK, "Start Studio.command"), readFileSync(join(REPO, "scripts/usb/Start Studio.command")));
 writeFileSync(join(STICK, "Start Studio.bat"), readFileSync(join(REPO, "scripts/usb/Start Studio.bat")));
 try { chmodSync(join(STICK, "Start Studio.command"), 0o755); } catch { /* Windows drive via WSL */ }
@@ -238,6 +240,12 @@ step("Database migrations");
 // migrate a local copy and copy it back. The copy takes studio.db-wal with
 // it: closing Studio's window leaves its last changes there, and writing a
 // new studio.db back beside an old WAL would get them replayed over it.
+// A log with saved changes past a gap (scripts/usb/walCheck.mjs) would be
+// lost here: folding it in reads only up to the gap, and the write-back
+// deletes it.
+if (existsSync(`${db}-wal`) && scanWal(readFileSync(`${db}-wal`)).stranded) {
+  die("The stick's database log holds changes Studio can't read (a gap, usually from sleep or the stick being pulled). Start Studio for the details - it copies everything aside - and recover them before deploying.");
+}
 const viaCopy = isWindowsDrive(STICK);
 const work = viaCopy ? join(CACHE, "migrate.db") : db;
 const before = fingerprint(db);

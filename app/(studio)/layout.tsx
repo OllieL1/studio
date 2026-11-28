@@ -11,6 +11,7 @@ import { SovranoBar } from "@/components/sovrano/SovranoBar";
 import { getSovranoClock, getSovranoProjects } from "@/lib/sovranoData";
 import { EnhancementHotkey } from "@/components/EnhancementHotkey";
 import { DueSoonBanner } from "@/components/DueSoonBanner";
+import { BackupFailedBanner } from "@/components/BackupFailedBanner";
 import { LastLecture } from "@/components/LastLecture";
 import { BusyBar } from "@/components/BusyBar";
 import { getActiveTimer, getDueSoon } from "@/lib/queries";
@@ -100,6 +101,8 @@ export default async function RootLayout({
               <DueSoonBanner initial={dueSoon} />
             </>
           )}
+          {/* Shown even in Rapt Mode: it's about the data, not a distraction. */}
+          <BackupFailedBanner />
           <main className="mx-auto w-full max-w-[1180px] flex-1 px-5 pb-32 pt-8 sm:px-8">
             {children}
           </main>

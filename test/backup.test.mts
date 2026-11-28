@@ -14,7 +14,7 @@ copyFileSync("prisma/dev.db", dbCopy);
 process.env.DATABASE_URL = `file:${dbCopy}`;
 process.env.STUDIO_BACKUP_DIR = join(scratch, "Studio Backups");
 
-const { backupNow, readBackupMeta, BACKUP_FILE } = await import("../lib/backup");
+const { backupNow, readBackupFailure, readBackupMeta, BACKUP_FILE } = await import("../lib/backup");
 const { db } = await import("../lib/db");
 
 const tests: [string, () => Promise<void>][] = [];
@@ -63,6 +63,17 @@ test("a backup with fewer sessions doesn't replace a fuller one", async () => {
   assert.equal(r.ok, false);
   assert.ok(!r.ok && !r.skipped && r.keptPath && existsSync(r.keptPath), "the new snapshot is kept alongside");
   assert.equal(sqlite(join(dir, BACKUP_FILE), "SELECT count(*) FROM Session;"), before, "the fuller backup is untouched");
+});
+
+test("a failed backup is remembered until the next one succeeds", async () => {
+  // The fewer-sessions refusal above counts as a failure.
+  const failure = readBackupFailure();
+  assert.ok(failure, "the refusal was recorded");
+  assert.match(failure!.error, /sessions/);
+  writeFileSync(join(dir, "studio-backup.json"), JSON.stringify({ ...readBackupMeta()!, sessions: 0 }));
+  const r = await backupNow();
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal(readBackupFailure(), null, "cleared by the success");
 });
 
 test("a failed backup leaves the previous one intact", async () => {

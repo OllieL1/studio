@@ -29,6 +29,10 @@ import { uploadsDir } from "./uploads";
 
 export const BACKUP_FILE = "studio-backup.db";
 const META_FILE = "studio-backup.json";
+/** Present while the last backup attempt failed; removed by the next success. */
+const FAILURE_FILE = "studio-backup-failed.json";
+
+export type BackupFailure = { at: string; error: string };
 
 /** `files` counts attachments mirrored beside the database copy. */
 export type BackupMeta = { at: string; sessions: number; bytes: number; files?: number };
@@ -40,6 +44,28 @@ export type BackupResult =
 
 export function backupDir(): string {
   return process.env.STUDIO_BACKUP_DIR ?? join(homedir(), "Documents", "Studio Backups");
+}
+
+/**
+ * The last backup's failure, if it hasn't succeeded since. Shown as a banner
+ * on every page: on 27 Nov 2026 two backups failed in a row without a word,
+ * and they were the first sign the database had gone wrong.
+ */
+export function readBackupFailure(): BackupFailure | null {
+  try {
+    return JSON.parse(readFileSync(join(backupDir(), FAILURE_FILE), "utf8")) as BackupFailure;
+  } catch {
+    return null;
+  }
+}
+
+function recordFailure(dir: string, error: string) {
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, FAILURE_FILE), JSON.stringify({ at: new Date().toISOString(), error } satisfies BackupFailure, null, 2));
+  } catch {
+    /* the folder itself is unwritable - nothing more we can do */
+  }
 }
 
 export function readBackupMeta(): (BackupMeta & { path: string }) | null {
@@ -77,24 +103,24 @@ export async function backupNow(): Promise<BackupResult> {
       // Keep the fuller backup; park this one beside it rather than lose it.
       const kept = join(dir, `studio-backup-${stamp()}-fewer-sessions.db`);
       renameSync(tmp, kept);
-      return {
-        ok: false,
-        skipped: false,
-        error: `This data has ${sessions} sessions but the existing backup has ${previous.sessions}, so the backup was kept.`,
-        keptPath: kept,
-      };
+      const error = `This data has ${sessions} sessions but the existing backup has ${previous.sessions}, so the backup was kept.`;
+      recordFailure(dir, error);
+      return { ok: false, skipped: false, error, keptPath: kept };
     }
 
     renameSync(tmp, final); // atomic replace on Mac and Windows
     const files = copyUploads(dir);
     const meta: BackupMeta = { at: new Date().toISOString(), sessions, bytes: statSync(final).size, files };
     writeFileSync(join(dir, META_FILE), JSON.stringify(meta, null, 2));
+    rmSync(join(dir, FAILURE_FILE), { force: true });
     return { ok: true, path: final, sessions };
   } catch (e) {
     // Cleanup can fail for the same reason the backup did; never let it mask
     // the real error or escape to the caller.
     try { rmSync(tmp, { force: true }); } catch { /* nothing to clean */ }
-    return { ok: false, skipped: false, error: e instanceof Error ? e.message : String(e) };
+    const error = e instanceof Error ? e.message : String(e);
+    recordFailure(dir, error);
+    return { ok: false, skipped: false, error };
   }
 }
 
