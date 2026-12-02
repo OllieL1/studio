@@ -53,6 +53,42 @@ test("a one-word task keeps its word", () => {
   assert.equal(p("essay").title, "essay");
 });
 
+test("a bare \"task\" sets the kind and leaves the title, like a course", () => {
+  const r = p("FP task read notes");
+  assert.equal(r.kind, "OTHER");
+  assert.equal(r.courseId, "fp");
+  assert.equal(r.title, "read notes");
+  assert.equal(p("read notes todo fri 5pm").title, "read notes");
+  assert.equal(p("Task tidy desk").title, "tidy desk");
+});
+
+test("\"task\" typed twice keeps one copy in the title", () => {
+  const r = p("task task review");
+  assert.equal(r.kind, "OTHER");
+  assert.equal(r.title, "task review");
+  assert.equal(p("review task task").title, "review task");
+});
+
+test("\"todo\" in the middle of a title stays", () => {
+  const r = p("update todo list");
+  assert.equal(r.kind, "OTHER");
+  assert.equal(r.title, "update todo list");
+});
+
+test("the right \"task\" comes off the end", () => {
+  assert.equal(p("a task b task").title, "a task b");
+});
+
+test("a title that is only \"task\" keeps it", () => {
+  assert.equal(p("task").title, "task");
+  assert.equal(p("task fri").title, "task");
+});
+
+test("real kind words still stay in the title", () => {
+  assert.equal(p("essay task").title, "essay task");
+  assert.equal(p("lab report").title, "lab report");
+});
+
 test("the earliest keyword wins", () => {
   assert.equal(p("lab report due friday").kind, "LAB");
 });

@@ -270,5 +270,13 @@
     "status": "done",
     "note": "It was a bug in Next.js 16.3, not in Studio. When a page is sent faster than gzip can take it, Next added a listener to wait for it to catch up, and because of a quirk in the compression library the listener was never removed. After 11 on one response Node warns. They were freed when that response finished, so nothing was building up over time: noise only.\n\nNext is upgraded from 16.3.5 to 16.4.6, which uses one listener per response. The warning is reproduced on the old code path and gone on the new. The built app was checked here, not yet running from the stick, so keep an eye on the terminal.",
     "at": "2026-11-27T01:19:43.266Z"
+  },
+  {
+    "id": "cmx3nxx2b002715ewje8g3zub",
+    "number": 35,
+    "title": "when creating a task using the typed menu selection if you type \"task\" it correctly assigns the type to task but it also leaves task in the name of the task…",
+    "status": "done",
+    "note": "Typing a bare \"task\" or \"todo\" now sets the type to Other and takes the word out of the name, the same way a course name comes out - \"FP task read notes\" saves as \"read notes\". Type it twice (\"task task review\") and one copy stays, for when it really is part of the name. It only comes off the start or end of the name, so \"update todo list\" keeps its todo, and a task called just \"task\" keeps it so there's still a name. Other type words (essay, lab, quiz…) still stay in the name as before. The quick-add now shows a Name chip first in the parse row - exactly what will be saved, updating as you type.",
+    "at": "2026-12-02T15:48:33.069Z"
   }
 ]

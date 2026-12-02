@@ -169,6 +169,20 @@ export function QuickAdd({
       {/* Live parse — always visible, so the guess is never a surprise. */}
       {(raw.trim() || expanded) && (
         <div className="animate-fade-in flex flex-wrap items-center gap-1.5 border-t border-n-100 px-3 py-2.5">
+          {/* The name exactly as it will be saved, once the parse has taken its words. */}
+          <ChipGroup label="Name">
+            <span
+              className={clsx(
+                "max-w-[24rem] truncate rounded-full border border-n-200 px-2 py-[3px] text-[11.5px] font-semibold",
+                parsed.title ? "text-n-800" : "font-normal italic text-n-400",
+              )}
+            >
+              {parsed.title || "no name yet"}
+            </span>
+          </ChipGroup>
+
+          <Divider />
+
           <ChipGroup label="Course">
             {courses.map((c) => (
               <Chip
