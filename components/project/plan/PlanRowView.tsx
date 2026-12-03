@@ -10,10 +10,10 @@ import { CrossIcon } from "@/components/plan/PlanParts";
 import { Tick } from "@/components/Tick";
 import { clsx } from "@/lib/clsx";
 import { fmtDate, fmtDateLong, parseLocalDate } from "@/lib/dates";
-import { cssColour } from "@/lib/palette";
 import {
-  daysBetween, daysLate, epicColour, fmtSpan, weekOf, type EpicSummary, type Milestone, type PlanEntry, type PlanEpic, type PlanRow,
+  daysBetween, daysLate, fmtSpan, weekOf, type EpicSummary, type Milestone, type PlanEntry, type PlanEpic, type PlanRow,
 } from "@/lib/projectPlan";
+import { EpicNumber } from "./EpicNumber";
 import { dayCount } from "./PlanComposer";
 
 export const rowId = (key: string) => `project-plan-${key}`;
@@ -136,18 +136,6 @@ function EntryLine({ entry, epic, today, onToggle }: { entry: PlanEntry; epic: P
       {late > 0 && <span className="shrink-0 text-[11.5px] font-semibold text-danger-ink">{dayCount(late)} late</span>}
       {epic && <EpicNumber epic={epic} />}
     </>
-  );
-}
-
-function EpicNumber({ epic }: { epic: PlanEpic }) {
-  return (
-    <span
-      title={epic.title}
-      className="font-num shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-[18px] text-n-800"
-      style={{ background: `color-mix(in oklab, ${cssColour(epicColour(epic.number))} 28%, var(--color-n-0))` }}
-    >
-      #{epic.number}
-    </span>
   );
 }
 

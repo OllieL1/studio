@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { clsx } from "@/lib/clsx";
+import { EpicNumber } from "./project/plan/EpicNumber";
 
-type TaskOption = { id: string; title: string; courseId: string | null; kind: string };
+type TaskOption = {
+  id: string;
+  title: string;
+  courseId: string | null;
+  kind: string;
+  epic: { number: number; title: string } | null;
+};
 
 /**
  * The open tasks of the chosen subjects, for linking a session to what it
@@ -61,6 +68,7 @@ export function TaskChecklist({
             aria-pressed={on}
           >
             <Tick on={on} />
+            {t.epic && <EpicNumber epic={t.epic} />}
             <span className="truncate">{t.title}</span>
             {course && <span className="ml-auto shrink-0 text-[11px] text-n-400">{course.shortName}</span>}
           </button>
