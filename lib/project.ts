@@ -8,6 +8,8 @@ import { issueRef, serializeMention } from "./mentions";
  * the auto-drafted meeting agenda. Pure functions - the pages feed them data.
  */
 
+/** When the implementation should be finished. */
+export const IMPLEMENTATION_DEADLINE = new Date(2027, 0, 13, 23, 59); // Wed 13 Jan 2027
 /** The project's final deadline, and the week the timeline starts from. */
 export const PROJECT_DEADLINE = new Date(2027, 2, 26, 23, 59); // Fri 26 Mar 2027
 export const PROJECT_TIMELINE_START = new Date(2026, 8, 21); // w/b Mon 21 Sep 2026

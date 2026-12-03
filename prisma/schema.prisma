@@ -150,6 +150,8 @@ model Task {
   taskNotes     Note[]
   /// GitHub issues this task tracks.
   issues        TaskIssue[]
+  /// Its line on the project plan, if it was planned there.
+  planEntry     ProjectPlanEntry?
   /// Denormalised completion stamp. Truth lives in TaskItem; this is set when
   /// every item is done (or, for item-less tasks, when ticked directly).
   doneAt        DateTime?
@@ -690,6 +692,40 @@ model PlanBlock {
 model PlanHidden {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+/// A group of work on the project plan, "#1 Core engine". Not a task: its
+/// dates and progress come from the entries inside it.
+model ProjectEpic {
+  id       String @id
+  /// What's typed to put an entry in it: "#1".
+  number   Int    @unique
+  title    String
+  /// YYYY-MM-DD. Where it sits on the plan while it's still empty.
+  startsOn String
+
+  entries ProjectPlanEntry[]
+
+  createdAt DateTime @default(now())
+}
+
+/// One line of the project plan (/project, Plan tab). A draft until it's made
+/// into a task; from then on the task holds its title, dates and tick, and
+/// these copies are only the fallback for a task whose dates are cleared.
+model ProjectPlanEntry {
+  id       String       @id
+  title    String
+  /// YYYY-MM-DD, both inclusive: whole days, so no time zone can move them.
+  startsOn String
+  endsOn   String
+  epicId   String?
+  epic     ProjectEpic? @relation(fields: [epicId], references: [id], onDelete: SetNull)
+  taskId   String?      @unique
+  task     Task?        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([epicId])
 }
 
 /// Livio careers: a cold email or a job application, one row each.

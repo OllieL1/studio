@@ -20,7 +20,7 @@ export type TimelineItem = {
 export async function getProject() {
   const course = await db.course.findFirst({
     where: { isProject: true },
-    include: { tasks: { where: { cancelled: false }, include: { items: true }, orderBy: [{ dueAt: "asc" }, { title: "asc" }] } },
+    include: { tasks: { where: { cancelled: false }, include: { items: true, planEntry: { select: { epic: { select: { number: true, title: true } } } } }, orderBy: [{ dueAt: "asc" }, { title: "asc" }] } },
   });
   if (!course) return null;
 

@@ -16,6 +16,7 @@ import { blockKey, buildDays, dayJump, followKey, GAP_WORTH_SHOWING, navKeys, no
 import { createBlock, deleteBlock, restoreBlock, setHidden, setSleep, syncRange, updateBlock, type BlockInput } from "@/app/planActions";
 import { WeekGrid } from "../calendar/WeekGrid";
 import { Composer, Key, TimeField, type ComposerCourse, type ComposerResult } from "./Composer";
+import { CrossIcon, PlanUndoToast } from "./PlanParts";
 import { SyncBar } from "./SyncBar";
 
 type Draft = {
@@ -481,14 +482,7 @@ export function PlanEditor({
       <Sidebar days={days} courses={courseById} mod={mod} sleep={sleep} onSleep={changeSleep} />
 
       {undo && (
-        <div role="status" className="animate-fade-up fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-n-200 bg-n-900 py-1.5 pl-4 pr-1.5 text-[12.5px] text-n-0 shadow-[var(--shadow-modal)]">
-          <span className="max-w-[260px] truncate">
-            {undo.type === "block" ? "Removed" : "Left off"} <span className="font-semibold">{undo.label}</span>
-          </span>
-          <button onClick={runUndo} className="rounded-full bg-n-0/15 px-3 py-1 text-[12px] font-semibold hover:bg-n-0/25">
-            Undo <span className="font-num opacity-60">{mod}Z</span>
-          </button>
-        </div>
+        <PlanUndoToast verb={undo.type === "block" ? "Removed" : "Left off"} label={undo.label} mod={mod} onUndo={runUndo} />
       )}
     </div>
   );
@@ -934,9 +928,6 @@ function PdfIcon() {
       <path d="M5 8.5l2 2 2-2M7 5.5v5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
-}
-function CrossIcon() {
-  return <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>;
 }
 function RestoreIcon() {
   return <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden><path d="M2 5a3 3 0 1 0 1-2.2M2 1.5V3h1.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>;

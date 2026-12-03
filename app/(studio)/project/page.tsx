@@ -5,15 +5,17 @@ import { Suspense } from "react";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { getProject } from "@/lib/projectData";
+import { getProjectPlan } from "@/lib/projectPlanData";
 import { getNexus } from "@/lib/nexusData";
 import { allTags } from "@/lib/tags";
 import { visibleCourseWhere } from "@/lib/types";
-import { fmtDateLong, fmtDayDate, fmtDuration, fmtHM, fmtRelative, fmtTime, toISODate, addDays } from "@/lib/dates";
+import { fmtDateLong, fmtDayDate, fmtDuration, fmtHM, fmtRelative, fmtTime, toISODate, addDays, daysUntil } from "@/lib/dates";
 import { isTaskDone } from "@/lib/progress";
 import { isGoogleConfigured } from "@/lib/google";
 import { PROJECT_DEADLINE } from "@/lib/project";
 import { Card, Eyebrow, EmptyState, Pill, ProgressBar, Stat } from "@/components/ui";
-import { Timeline } from "@/components/project/Timeline";
+import { PlanGantt } from "@/components/project/plan/PlanGantt";
+import { ProjectPlanEditor } from "@/components/project/plan/ProjectPlanEditor";
 import { PaperLibrary } from "@/components/project/PaperLibrary";
 import { NexusGallery } from "@/components/project/NexusGallery";
 import { MeetingButton, type MeetingDraft } from "@/components/project/MeetingDialog";
@@ -35,6 +37,7 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "plan", label: "Plan" },
   { key: "meetings", label: "Meetings" },
   { key: "research", label: "Research" },
   { key: "nexus", label: "Nexus" },
@@ -61,6 +64,7 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
   // Only the open tab's data: the gallery and the tag list are a query each.
   const tagNames = tab === "nexus" || tab === "research" ? (await allTags()).map((t) => t.name) : [];
   const nexus = tab === "nexus" ? await getNexus() : null;
+  const plan = tab === "plan" || tab === "overview" ? await getProjectPlan() : null;
 
   // Linked issues that closed on GitHub tick their tasks - checked once the
   // page has gone out, so it never waits on the network.
@@ -70,7 +74,7 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
     isGoogleConfigured() && !!(await db.googleAuth.findUnique({ where: { id: "singleton" }, select: { id: true } }));
   const { course, pace, meetings, papers, tasks, progress, noteCount } = data;
   const next = meetings.upcoming[0] ?? null;
-  const daysLeft = Math.max(0, Math.ceil((PROJECT_DEADLINE.getTime() - Date.now()) / 86_400_000));
+  const daysLeft = Math.max(0, daysUntil(PROJECT_DEADLINE));
 
   const newMeeting: MeetingDraft = {
     id: null, title: "Supervisor meeting", date: toISODate(new Date()),
@@ -200,28 +204,24 @@ export default async function ProjectPage({ searchParams }: { searchParams: Prom
             </Card>
           </div>
 
-          {/* Schedule */}
-          <Card className="p-4">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-              <Eyebrow>Schedule to {fmtDayDate(PROJECT_DEADLINE)}</Eyebrow>
-              <a href={pdfTab("/api/project/schedule/pdf", "Project schedule")} target="_blank" rel="noreferrer" className="rounded-md border border-n-200 bg-n-0 px-2.5 py-1 text-[12px] font-semibold text-n-600 hover:bg-n-50">
-                Export PDF
-              </a>
-            </div>
-            <Timeline
-              items={data.timeline.items}
-              from={data.timeline.from.toISOString()}
-              to={data.timeline.to.toISOString()}
-              colour={course.colour}
-            />
-            <p className="mt-2 text-[11px] text-n-400">
-              Diamonds are meetings, flags are graded deadlines, bars are tasks with a planned start (set it when editing a task).
-            </p>
-          </Card>
+          {/* Plan */}
+          {plan && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-n-100 px-4 py-2.5">
+                <Eyebrow>Plan to {fmtDayDate(PROJECT_DEADLINE)}</Eyebrow>
+                <a href={pdfTab("/api/project/schedule/pdf", "Project schedule")} target="_blank" rel="noreferrer" className="rounded-md border border-n-200 bg-n-0 px-2.5 py-1 text-[12px] font-semibold text-n-600 hover:bg-n-50">
+                  Export PDF
+                </a>
+              </div>
+              <PlanGantt entries={plan.entries} epics={plan.epics} meetings={plan.meetings} today={plan.today} />
+            </Card>
+          )}
 
           <ProjectTime time={data.time} />
         </div>
       )}
+
+      {tab === "plan" && plan && <ProjectPlanEditor plan={plan} />}
 
       {tab === "meetings" && (
         <div className="space-y-5">
@@ -410,7 +410,7 @@ async function ProjectTasks({
   const open = tasks.filter((t) => !isTaskDone(t) && !t.backlog);
   const backlog = tasks.filter((t) => !isTaskDone(t) && t.backlog);
   const done = tasks.filter((t) => isTaskDone(t));
-  const row = (t: (typeof tasks)[number]) => ({ ...t, course: course ? { id: course.id, shortName: course.shortName, colour: course.colour, name: course.name } : null });
+  const row = (t: (typeof tasks)[number]) => ({ ...t, course: course ? { id: course.id, shortName: course.shortName, colour: course.colour, name: course.name } : null, epic: t.planEntry?.epic ?? null });
 
   return (
     <div className="space-y-4">
@@ -445,7 +445,7 @@ async function ProjectTasks({
         </details>
       )}
       <p className="px-1 text-[11.5px] text-n-400">
-        Open a task to set a planned start - it then appears as a bar on the schedule. The arrow on a row pushes it to the backlog.
+        The arrow on a row pushes it to the backlog. Tasks made in Plan show their epic here.
       </p>
     </div>
   );
