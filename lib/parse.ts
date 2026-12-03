@@ -37,6 +37,9 @@ const KIND_WORDS: Record<string, string> = {
   task: "OTHER", todo: "OTHER",
 };
 
+/** Kind words that describe the entry rather than name it. */
+const META_WORDS = new Set(["task", "todo"]);
+
 const DOW: Record<string, number> = {
   mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3,
   thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5,
@@ -61,7 +64,9 @@ export function parseTask(
     if (!m) return false;
     fn(m);
     matched.push({ text: m[0].trim(), type });
-    text = text.replace(m[0], " ");
+    // Cut at the match itself - replacing the string would take its first
+    // occurrence, which isn't always the one that matched.
+    text = text.slice(0, m.index) + " " + text.slice(m.index! + m[0].length);
     return true;
   };
 
@@ -99,16 +104,27 @@ export function parseTask(
       break;
     }
   }
+  // "task" and "todo" are different: they say what you're adding, not what
+  // it's called, so they come out of the title like a course name does.
+  // Typed twice ("task task review") one copy is consumed and the other kept,
+  // for when "task" really is part of the name.
+  if (!kindTaken) {
+    kindTaken = eat(/\s(task|todo)\s+(?=\1\s)/i, "kind", () => { out.kind = "OTHER"; });
+  }
+  let bareMeta = false;
   if (!kindTaken) {
     // Earliest bare keyword wins, so "lab report" reads as a lab, not a report.
-    let best: { index: number; kind: string } | null = null;
+    let best: { index: number; kind: string; word: string } | null = null;
     for (const [word, kind] of Object.entries(KIND_WORDS)) {
       const m = text.match(new RegExp(`\\s(${word})(?=\\s)`, "i"));
       if (m?.index != null && (best === null || m.index < best.index)) {
-        best = { index: m.index, kind };
+        best = { index: m.index, kind, word };
       }
     }
-    if (best) out.kind = best.kind;
+    if (best) {
+      out.kind = best.kind;
+      bareMeta = META_WORDS.has(best.word);
+    }
   }
 
   // Time: "5pm", "17:00", "16.30".
@@ -177,6 +193,15 @@ export function parseTask(
     });
 
   void dateFound;
+
+  // Strip a bare "task"/"todo" now that dates and times are gone, but only
+  // from either end of what's left: "FP task read notes" or "read notes todo"
+  // lose it, "update todo list" keeps it. A title that is nothing but the
+  // word keeps it too, so there's still something to call the task.
+  if (bareMeta) {
+    eat(/^\s*(task|todo)\s+(?=\S)/i, "kind", () => {}) ||
+      eat(/(?<=\S)\s+(task|todo)\s*$/i, "kind", () => {});
+  }
 
   out.title = text.replace(/\s+/g, " ").trim();
   return out;
