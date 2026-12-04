@@ -310,5 +310,13 @@
     "status": "done",
     "note": "Completion metrics in a lecture's Properties can now be deleted: hover over one and click the × on its right, the same as removing a subtask on the home page. The lecture's completion updates to match, so deleting Attendance takes 2/3 to 2/2. It deletes straight away with no undo.",
     "at": "2026-12-04T14:13:00.139Z"
+  },
+  {
+    "id": "cmx924v5w005215i8sux32ixl",
+    "number": 40,
+    "title": "can you ensure that the project tasks appear in the weekly planner alongside the due coursework?",
+    "status": "done",
+    "note": "Tasks from the project plan now appear in the weekly planner, in the strip at the top of each day beside due coursework, with their epic number. A task shows on every day it runs and is marked Due on the last. They're in the calendar view and the PDF too. Leaving one off the plan takes it off all its days. Finished tasks, drafts you haven't made into tasks yet, and project tasks that aren't on the project plan don't appear.",
+    "at": "2026-12-04T14:14:35.758Z"
   }
 ]

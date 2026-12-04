@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildDays, navKeys, dayJump, followKey, sleepItems, timeLabel } from "../lib/planView";
+import { buildDays, navKeys, dayJump, followKey, projectTaskItems, sleepItems, timeLabel, type ProjectTask } from "../lib/planView";
 import type { CalendarItem } from "../lib/calendar";
 import { parseEntry, resolveSlot, planRange, syncPlan, syncState, blockHash, eventSummary, fmtLength, type SyncBlock } from "../lib/plan";
 
@@ -174,6 +174,31 @@ test("each day is fixed events and blocks in time order, deadlines above", () =>
   assert.deepEqual(navKeys(days).length, 5);
   assert.equal(dayJump(days, "lec", 1), days[1].rows[0].key);
   assert.equal(dayJump(days, days[2].rows[0].key, 1), days[2].rows[0].key, "→ on the last day stays put");
+});
+
+const projectTask = (start: string, end: string): ProjectTask => ({
+  id: "parser", title: "Diff parser", kind: "OTHER", gradeWeight: null, span: { start, end },
+  dueAt: null, course: null, epic: { number: 1, title: "Core engine" }, onGoogle: false,
+});
+const projectDays = (task: ProjectTask, hidden: string[] = []) => buildDays({
+  from: d(0, 0), days: 4, fixed: projectTaskItems([task], d(0, 0), 4), blocks: [], hidden: new Set(hidden), showHidden: new Set(),
+});
+
+test("a project task shows on every day it runs, due only on the last", () => {
+  const days = projectDays(projectTask("2026-10-19", "2026-10-21"));
+  assert.deepEqual(days.map((x) => x.chips.map((c) => c.item.source)), [["project"], ["project"], ["deadline"], []]);
+  assert.equal(days[0].chips[0].item.epic?.number, 1);
+});
+
+test("a project task running past either end of the range fills just the range", () => {
+  const days = projectDays(projectTask("2026-10-10", "2026-11-01"));
+  assert.deepEqual(days.map((x) => x.chips.map((c) => c.item.source)), [["project"], ["project"], ["project"], ["project"]]);
+});
+
+test("leaving a project task off hides all of its days", () => {
+  const days = projectDays(projectTask("2026-10-19", "2026-10-21"), ["task-parser"]);
+  assert.deepEqual(days.map((x) => x.chips.length), [0, 0, 0, 0]);
+  assert.deepEqual(days.map((x) => x.hiddenCount), [1, 1, 1, 0]);
 });
 
 test("a left-off event can be shown again to put it back", () => {

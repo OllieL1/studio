@@ -4,6 +4,7 @@ import { fmtWeight } from "@/lib/format";
 import type { CalendarItem } from "@/lib/calendar";
 import { fmtHM } from "@/lib/dates";
 import { clsx } from "@/lib/clsx";
+import { EpicNumber } from "../project/plan/EpicNumber";
 
 /**
  * How each kind of calendar item is drawn. Shared by month and week views so
@@ -125,6 +126,7 @@ export function Chip({
         </span>
       )}
       {time && <span className="font-num shrink-0 text-[10px] text-n-500">{time}</span>}
+      {item.epic && <EpicNumber epic={item.epic} />}
       <span className={clsx("truncate", item.done && "line-through")}>{item.title}</span>
       {item.onGoogle && item.source !== "google" && (
         <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-label="On Google Calendar" className="ml-auto shrink-0 text-n-400">

@@ -15,6 +15,7 @@ import { fmtLength, fmtMinutes, rangeHref } from "@/lib/plan";
 import { blockKey, buildDays, dayJump, followKey, GAP_WORTH_SHOWING, navKeys, nowKey, sleepItems, timeLabel, type PlanDay, type Row, type Sleep } from "@/lib/planView";
 import { createBlock, deleteBlock, restoreBlock, setHidden, setSleep, syncRange, updateBlock, type BlockInput } from "@/app/planActions";
 import { WeekGrid } from "../calendar/WeekGrid";
+import { EpicNumber } from "../project/plan/EpicNumber";
 import { Composer, Key, TimeField, type ComposerCourse, type ComposerResult } from "./Composer";
 import { CrossIcon, PlanUndoToast } from "./PlanParts";
 import { SyncBar } from "./SyncBar";
@@ -566,6 +567,7 @@ function DaySection({
             >
               {item.source === "deadline" && <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-n-500">Due</span>}
               {item.courseShort && <span className="font-medium" style={{ color: cssColour(item.colour) }}>{item.courseShort}</span>}
+              {item.epic && <EpicNumber epic={item.epic} />}
               <span className="truncate">{item.title}</span>
               {item.gradeWeight != null && <span className="font-num text-n-400">{fmtWeight(item.gradeWeight)}%</span>}
               <button

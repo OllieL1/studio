@@ -4,7 +4,9 @@ import { visibleCourseWhere } from "./types";
 import { getCalendarItems } from "./calendarData";
 import { isGoogleConfigured, listCalendars } from "./google";
 import { syncState, type SyncState } from "./plan";
-import { DEFAULT_SLEEP, type Sleep } from "./planView";
+import { DEFAULT_SLEEP, projectTaskItems, type ProjectTask, type Sleep } from "./planView";
+import { isTaskDone } from "./progress";
+import { taskSpan } from "./projectPlan";
 
 const PLAN_DUE_KINDS = ["COURSEWORK", "QUIZ"];
 
@@ -37,11 +39,42 @@ export async function blockView(id: string) {
   return toView(await db.planBlock.findUniqueOrThrow({ where: { id }, include: blockInclude }));
 }
 
+/** Unfinished tasks on the project plan, with the dates it shows them at. */
+async function getProjectTasks(): Promise<ProjectTask[]> {
+  const entries = await db.projectPlanEntry.findMany({
+    where: { task: { is: { cancelled: false } } },
+    include: {
+      epic: { select: { number: true, title: true } },
+      task: {
+        include: {
+          course: { select: { id: true, shortName: true, colour: true } },
+          items: { select: { doneAt: true } },
+        },
+      },
+    },
+    orderBy: [{ startsOn: "asc" }, { createdAt: "asc" }],
+  });
+  return entries.flatMap(({ task, epic, startsOn, endsOn }) => {
+    if (!task || isTaskDone(task)) return [];
+    return [{
+      id: task.id,
+      title: task.title,
+      kind: task.kind,
+      gradeWeight: task.gradeWeight,
+      span: taskSpan(task, { start: startsOn, end: endsOn }),
+      dueAt: task.dueAt,
+      course: task.course,
+      epic,
+      onGoogle: !!task.calendarEventId,
+    }];
+  });
+}
+
 /** Everything the /plan page shows for a range. */
 export async function getPlan(from: Date, days: number) {
   const start = startOfDay(from);
   const end = addDays(start, days);
-  const [{ items, googleConnected, googleError }, blocks, hidden, courses, target, sleep] = await Promise.all([
+  const [{ items, googleConnected, googleError }, blocks, hidden, courses, target, sleep, projectTasks] = await Promise.all([
     getCalendarItems(start, end, { withPlan: false }),
     db.planBlock.findMany({ where: { startAt: { gte: start, lt: end } }, include: blockInclude, orderBy: { startAt: "asc" } }),
     db.planHidden.findMany({ select: { key: true } }),
@@ -52,12 +85,18 @@ export async function getPlan(from: Date, days: number) {
     }),
     planCalendar({ lookup: true }),
     getSleep(),
+    getProjectTasks(),
   ]);
 
+  const projectItems = projectTaskItems(projectTasks, start, days);
+  const projectItemIds = new Set(projectItems.map((i) => i.id));
+  // Besides the project plan, only coursework and quizzes are "due" here -
+  // ad-hoc tasks have their own lists and would crowd each day's header.
+  const otherItems = items.filter((i) =>
+    i.source !== "deadline" || (PLAN_DUE_KINDS.includes(i.kind ?? "") && !projectItemIds.has(i.id)));
+
   return {
-    // Only coursework and quizzes are "due" on the plan - ad-hoc tasks and
-    // the rest have their own lists and would crowd each day's header.
-    fixed: items.filter((i) => i.source !== "deadline" || PLAN_DUE_KINDS.includes(i.kind ?? "")),
+    fixed: [...otherItems, ...projectItems],
     blocks: blocks.filter((b) => !b.deletedAt).map(toView),
     /** Removed blocks whose Google event is still to be deleted. */
     removed: blocks.filter((b) => b.deletedAt).length,

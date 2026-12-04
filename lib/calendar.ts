@@ -8,8 +8,11 @@ import { addDays, fmtDate, fmtDateYear, fmtMonthYear, startOfDay, startOfWeek, t
    the month and week views render a single list rather than four.
    ────────────────────────────────────────────────────────────────────────── */
 
-/** "sleep" exists only on the weekly schedule - never on /calendar or Google. */
-export type CalendarSource = "deadline" | "class" | "event" | "meeting" | "google" | "plan" | "sleep";
+/**
+ * "sleep" and "project" (a day a project task runs before the day it's due)
+ * exist only on the weekly schedule - never on /calendar or Google.
+ */
+export type CalendarSource = "deadline" | "class" | "event" | "meeting" | "google" | "plan" | "sleep" | "project";
 export type CalendarView = "month" | "week";
 
 export type CalendarItem = {
@@ -34,6 +37,8 @@ export type CalendarItem = {
   onGoogle: boolean;
   notes: string | null;
   courseId: string | null;
+  /** The project epic it belongs to. Only set on the weekly schedule. */
+  epic?: { number: number; title: string } | null;
 };
 
 /** Coursework at or above this share of a course's mark is blocked out like an exam. */
