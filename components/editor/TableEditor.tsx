@@ -7,6 +7,7 @@ import {
 } from "@/lib/editor/tables";
 import { clsx } from "@/lib/clsx";
 import { fitTextarea } from "@/lib/editor/fitTextarea";
+import { highContrastClass } from "@/lib/editor/highContrastClass";
 import { InlineMarkdown } from "@/lib/editor/inline";
 import { Portal } from "@/lib/hooks/useModal";
 
@@ -330,7 +331,7 @@ function TableMenuPopover({
       <div className="fixed inset-0 z-[85]" onClick={onClose} />
       {pos && (
         <div
-          className="animate-scale-in fixed z-[90] rounded-lg border border-n-200 bg-n-0 p-1 shadow-[var(--shadow-pop)]"
+          className={clsx("animate-scale-in fixed z-[90] rounded-lg border border-n-200 bg-n-0 p-1 shadow-[var(--shadow-pop)]", highContrastClass(anchorRef.current))}
           style={{ left: pos.left, top: pos.top, width }}
         >
           {children}

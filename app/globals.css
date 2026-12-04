@@ -268,6 +268,87 @@
   --shadow-modal: 0 20px 56px -12px rgb(0 0 0 / 0.7);
 }
 
+/* ── High contrast editor ──────────────────────────────────────────────────
+   Bright text on dark navy, for the note only (components/editor/
+   useHighContrast.ts). Repoints the same tokens as the themes do, on the
+   editor's own container, and looks the same in light, dark and Livio. Text
+   is 7:1 or better on the surface (n-0) and on the wells (n-50). */
+@media screen {
+  .editor-high-contrast {
+    color-scheme: dark;
+    color: var(--color-n-700);
+
+    --color-n-0: #0a1633;
+    --color-n-25: #0a1633;
+    --color-n-50: #13234a;
+    --color-n-100: #35497a;
+    --color-n-200: #6f87bd;
+    --color-n-300: #8ea3d1;
+    --color-n-400: #a9b8d9;
+    --color-n-500: #c0cce6;
+    --color-n-600: #d6dff2;
+    --color-n-700: #f1f5ff;
+    --color-n-800: #f8faff;
+    --color-n-900: #ffffff;
+
+    --color-rust-50: #13234a;
+    --color-rust-100: #1c3163;
+    --color-rust-200: #3d66b5;
+    --color-rust-300: #5b8de0;
+    --color-rust-400: #7fb0ff;
+    --color-rust-500: #2563c9; /* carries white */
+    --color-rust-600: #7fd4ff; /* links */
+    --color-rust-700: #a8e2ff;
+    --color-rust-800: #c9edff;
+    --color-rust-900: #e6f7ff;
+
+    --color-ok: #8ff0a4;
+    --color-ok-soft: #123543;
+    --color-ok-ink: #8ff0a4;
+    --color-warn: #ffd866;
+    --color-warn-soft: #2b2f3d;
+    --color-warn-ink: #ffd866;
+    --color-danger: #ff9eb0;
+    --color-danger-soft: #33223f;
+    --color-danger-ink: #ff9eb0;
+    --color-info: #8ecbff;
+    --color-info-soft: #143057;
+    --color-info-ink: #8ecbff;
+
+    --selection-bg: #2b4a8f;
+    --selection-fg: #ffffff;
+    --shadow-pop: 0 4px 18px -4px rgb(0 0 0 / 0.55);
+
+    --syn-heading: #ffd866;
+    --syn-keyword: #ff9ecb;
+    --syn-string: #a5f3a0;
+    --syn-number: #8fd8ff;
+    --syn-title: #d9b8ff;
+    --syn-attr: #ffc078;
+  }
+
+  .editor-high-contrast .prose-notes .md-h { color: var(--syn-heading); }
+  .editor-high-contrast .prose-notes .md-chip:hover { filter: brightness(1.25); }
+  /* A disabled tick box is drawn too faintly to see on navy. */
+  .editor-high-contrast .prose-notes input[type="checkbox"] { outline: 1px solid var(--color-n-400); }
+
+  /* Markdown mode: the textarea's own text gives way to the coloured copy
+     over it (components/editor/MarkdownHighlight.tsx). */
+  .editor-raw-ghost { color: transparent; caret-color: var(--color-n-900); }
+  .editor-raw-ghost::selection { color: transparent; }
+
+  [data-syntax="heading"] { color: var(--syn-heading); }
+  [data-syntax="bold"] { color: var(--syn-attr); }
+  [data-syntax="italic"] { color: var(--syn-title); }
+  [data-syntax="strike"] { color: var(--color-n-400); }
+  [data-syntax="code"] { color: var(--syn-string); }
+  [data-syntax="maths"] { color: var(--syn-keyword); }
+  [data-syntax="link"] { color: var(--color-rust-600); }
+  [data-syntax="mention"] { color: var(--color-rust-700); }
+  [data-syntax="callout"] { color: var(--syn-heading); }
+  [data-syntax="marker"] { color: var(--syn-keyword); }
+}
+
 /* The default hairline. In @layer base, like the outline rule below, so a
    border-colour utility (border-n-200, border-transparent, focus:border-…)
    can override it - unlayered, it beat every one of them. */

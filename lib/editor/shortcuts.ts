@@ -14,3 +14,10 @@ export function isModeToggle(e: Keys): boolean {
   const modShift = (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey;
   return alt || modShift;
 }
+
+/** The editors' high contrast mode. By physical key too: Option+H types "˙". */
+export const HIGH_CONTRAST_SHORTCUT = "⌥H";
+
+export function isHighContrastToggle(e: Keys): boolean {
+  return e.code === "KeyH" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+}

@@ -6,6 +6,7 @@ import {
   serializeColumns, sourceOffset, splitBlocks,
 } from "../lib/editor/blocks";
 import { fitTextarea } from "../lib/editor/fitTextarea";
+import { highlightMarkdown } from "../lib/editor/highlightMarkdown";
 
 const tests: [string, () => void][] = [];
 const test = (n: string, f: () => void) => tests.push([n, f]);
@@ -430,6 +431,39 @@ test("fitting a textarea honours a floor, and copes without a parent", () => {
   assert.equal(el.style.height, "240px");
   fitTextarea(el);
   assert.equal(el.style.height, "100px");
+});
+
+/* ── Markdown highlighting ─────────────────────────────────────────────── */
+
+const kindOf = (md: string, text: string) => highlightMarkdown(md).find((p) => p.text === text)?.kind;
+
+test("highlighted pieces join back to exactly the source", () => {
+  for (const md of [
+    "", "\n\n", "# Title\n\ntext  \n", "```js\nnever closed\n\n# x", "**never closed", "a * b _ c $ d",
+    "> [!note] Hi\n> - [ ] task\n\n| a | @r[x|y] |\n|---|---|", "$$\nx\n$$ \n::: columns\na\n|||\nb\n:::", "  1. *one*\n\t- __two__",
+  ]) assert.equal(highlightMarkdown(md).map((p) => p.text).join(""), md);
+});
+
+test("maths and snake_case aren't italics", () => {
+  const md = "The value $x_1$ is small.\n\nThen $y_2$ and snake_case_name.";
+  assert.equal(kindOf(md, "$x_1$"), "maths");
+  assert.equal(kindOf(md, "$y_2$"), "maths");
+  assert.ok(highlightMarkdown(md).every((p) => p.kind !== "italic"));
+});
+
+test("a # inside a code fence is code, and the fence ends where it closes", () => {
+  const md = "```sh\n# comment\n```\n# Heading";
+  assert.equal(kindOf(md, "# comment"), "code");
+  assert.equal(kindOf(md, "# Heading"), "heading");
+});
+
+test("inline syntax, mentions in tables, callouts and tasks are told apart", () => {
+  assert.equal(kindOf("a **b** c", "**b**"), "bold");
+  assert.equal(kindOf("a *b* c", "*b*"), "italic");
+  assert.equal(kindOf("see [x](http://y.z)", "[x](http://y.z)"), "link");
+  assert.equal(kindOf("| @r[a|b] |", "@r[a|b]"), "mention");
+  assert.equal(kindOf("> [!note] Hi", "[!note]"), "callout");
+  assert.equal(kindOf("- [ ] do it", "- [ ] "), "marker");
 });
 
 let failed = 0;

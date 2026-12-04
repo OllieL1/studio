@@ -294,5 +294,13 @@
     "status": "done",
     "note": "The focus layer was picking up the spacing meant for the page behind it, so it stopped 16-20px short whenever something followed the editor (the contents card on a lecture, \"Mentioned in\" on a note). It now fills the full height of the window, on lectures and notes. The time drawer had the same gap and is fixed too.",
     "at": "2026-12-04T11:29:07.470Z"
+  },
+  {
+    "id": "cmx8w73m7001a15dsprzx4oq7",
+    "number": 38,
+    "title": "can we introduce a high contrast mode in the markdown editor ? the colours used should be high constrast on a dark navy background",
+    "status": "done",
+    "note": "The lecture, note and knowledge base editors have a high contrast mode: bright text on dark navy. Switch it with the half-filled circle to the right of the PDF export, or ⌥H from anywhere on the page, mid-sentence included. It works in Live and Markdown, in and out of focus mode, and Markdown mode is syntax coloured while it's on. The browser remembers it, so it's set separately on each machine. PDF exports don't change. The small markdown fields (meetings, papers, Livio boards) keep the normal colours.",
+    "at": "2026-12-04T11:33:09.057Z"
   }
 ]

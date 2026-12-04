@@ -331,3 +331,16 @@ work always says how late in words too.
 
 **Gantt.** One row per entry, so bars can't overlap, and titles wrap rather
 than truncate. It's read-only, and shared by Plan and Overview.
+
+## High contrast editor (4 Dec 2026)
+
+Bright text on dark navy, for the note being written and nothing around it. The
+icon to the right of the PDF export, or ⌥H, switches it in the lecture, note and
+knowledge base editors; the browser remembers it. `.editor-high-contrast` in
+`globals.css` repoints the usual tokens on the editor's container, so it looks
+the same in light, dark and Livio.
+
+Text is 7:1 or better on both the surface (`#0A1633`) and the wells (`#13234A`).
+Markdown mode is syntax coloured here too: `lib/editor/highlightMarkdown.ts`
+splits the text, and a coloured copy is drawn exactly over the textarea. Colour
+only - a bold or larger character could wrap differently and drift.
