@@ -29,6 +29,8 @@ export type TaskRowData = {
   calendarEventId?: string | null;
   backlog?: boolean;
   course?: { id: string; shortName: string; colour: string; name: string } | null;
+  /** The epic it's in on the project plan. */
+  epic?: { number: number; title: string } | null;
 };
 
 /**
@@ -145,6 +147,7 @@ export function TaskRow({
               </span>
             )}
             <span className="text-n-400">{TASK_KIND_LABEL[task.kind] ?? task.kind}</span>
+            {task.epic && <span className="font-medium text-n-600"><span className="font-num">#{task.epic.number}</span> {task.epic.title}</span>}
             {task.startMin != null && (
               <span className="font-num">
                 {fmtTime(task.startMin)}

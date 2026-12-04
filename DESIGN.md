@@ -310,3 +310,24 @@ the project's *current* rate until it's marked paid. Marking it paid freezes
 `paidCents`, so a later rate change only affects what's still owed. Time on a
 project with no rate shows as "no rate", never as $0. The rules are in
 `lib/sovrano.ts`.
+
+## Project plan (3 Dec 2026)
+
+The Plan tab on `/project` is the weekly schedule's way of working, for the
+whole project: one typed line per entry, with dates for times. Rules are in
+`lib/projectPlan.ts`, loading and task creation in `lib/projectPlanData.ts`.
+
+**One sheet.** Weeks are never separated. They are `w/b` pointers in the left
+margin, with supervisor meetings as the same shape mirrored on the right. Only
+13 January and the deadline break the list, as full-width bands.
+
+**One copy.** An entry is a draft until it's made into a task. After that the
+task holds the title, dates and tick, and the plan reads them from it, so there
+is nothing to keep in sync. Removing an entry cancels its task, never deletes it.
+
+**Epics are groups**, not tasks. Their dates and progress come from what's in
+them. Epic colours leave out the reds, because red means late here, and late
+work always says how late in words too.
+
+**Gantt.** One row per entry, so bars can't overlap, and titles wrap rather
+than truncate. It's read-only, and shared by Plan and Overview.

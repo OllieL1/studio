@@ -15,7 +15,10 @@ export async function GET(req: NextRequest) {
       ...(courseIds.length > 0 ? { courseId: { in: courseIds } } : {}),
       ...(q ? { title: { contains: q } } : {}),
     },
-    include: { items: { select: { doneAt: true } } },
+    include: {
+      items: { select: { doneAt: true } },
+      planEntry: { select: { epic: { select: { number: true, title: true } } } },
+    },
     orderBy: [{ dueAt: "asc" }, { title: "asc" }],
     take: 300,
   });
@@ -33,6 +36,7 @@ export async function GET(req: NextRequest) {
       courseId: t.courseId,
       kind: t.kind,
       backlog: t.backlog,
+      epic: t.planEntry?.epic ?? null,
     })),
   );
 }
