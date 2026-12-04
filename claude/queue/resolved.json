@@ -302,5 +302,13 @@
     "status": "done",
     "note": "The lecture, note and knowledge base editors have a high contrast mode: bright text on dark navy. Switch it with the half-filled circle to the right of the PDF export, or ⌥H from anywhere on the page, mid-sentence included. It works in Live and Markdown, in and out of focus mode, and Markdown mode is syntax coloured while it's on. The browser remembers it, so it's set separately on each machine. PDF exports don't change. The small markdown fields (meetings, papers, Livio boards) keep the normal colours.",
     "at": "2026-12-04T11:33:09.057Z"
+  },
+  {
+    "id": "cmx8x6yac0019157kab7mek8t",
+    "number": 39,
+    "title": "allow deletion of completion metrics in a lectures properties i.e.",
+    "status": "done",
+    "note": "Completion metrics in a lecture's Properties can now be deleted: hover over one and click the × on its right, the same as removing a subtask on the home page. The lecture's completion updates to match, so deleting Attendance takes 2/3 to 2/2. It deletes straight away with no undo.",
+    "at": "2026-12-04T14:13:00.139Z"
   }
 ]
