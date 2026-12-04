@@ -4,10 +4,10 @@
  *
  *   npm run usb:pull
  */
-import { existsSync, copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findStick, studioRunning } from "./stick.mjs";
+import { copyWithSidecars, findStick, studioRunning } from "./stick.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const STICK_DB = join(findStick(), "studio", "data", "studio.db");
@@ -23,14 +23,10 @@ try {
 if (existsSync(LOCAL)) {
   mkdirSync(join(REPO, "backups"), { recursive: true });
   const bak = join(REPO, "backups", `dev-before-pull-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.db`);
-  copyFileSync(LOCAL, bak);
-  if (existsSync(`${LOCAL}-wal`)) copyFileSync(`${LOCAL}-wal`, `${bak}-wal`);
+  copyWithSidecars(LOCAL, bak);
   console.log(`  local copy backed up to ${bak.replace(REPO + "/", "")}`);
 }
-// The database and its WAL travel together: the WAL holds Studio's latest
-// changes if it was closed with its window, and a local WAL left from the
+// The database and the files beside it travel together, and any left from the
 // dev server must never be replayed over the stick's file.
-for (const f of [`${LOCAL}-wal`, `${LOCAL}-shm`]) rmSync(f, { force: true });
-copyFileSync(STICK_DB, LOCAL);
-if (existsSync(`${STICK_DB}-wal`)) copyFileSync(`${STICK_DB}-wal`, `${LOCAL}-wal`);
+copyWithSidecars(STICK_DB, LOCAL);
 console.log("  ✓ pulled the stick's data into prisma/dev.db (the stick is unchanged)\n");

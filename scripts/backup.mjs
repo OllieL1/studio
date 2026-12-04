@@ -6,10 +6,9 @@
  * AIM.md's reason for avoiding localStorage was fear of losing data, so run
  * this before any schema change, or on a cron if you like.
  *
- * It uses SQLite's own `VACUUM INTO` rather than copying the file. Since
- * lib/db.ts switched the database to write-ahead logging, recent commits can
- * still be sitting in the -wal sidecar: a plain copy of the .db alone would
- * silently leave them out, which is the one thing a backup must not do.
+ * It uses SQLite's own `VACUUM INTO` rather than copying the file: a plain copy
+ * of the .db alone could catch a save part-way, or leave out changes still in
+ * a file beside it, which is the one thing a backup must not do.
  */
 import { copyFileSync, mkdirSync, existsSync, readdirSync, statSync, unlinkSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -43,11 +42,11 @@ try {
   db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
   db.close();
 } catch {
-  // No node:sqlite here. Copy the file - and the -wal beside it, or a commit
-  // that hasn't been checkpointed yet would be left out of the backup.
+  // No node:sqlite here. Copy the file and the ones beside it, or a
+  // change that isn't in the .db yet would be left out of the backup.
   how = "file copy";
   copyFileSync(src, dest);
-  for (const ext of ["-wal", "-shm"]) {
+  for (const ext of ["-wal", "-shm", "-journal"]) {
     rmSync(dest + ext, { force: true });
     if (existsSync(src + ext)) copyFileSync(src + ext, dest + ext);
   }
@@ -61,7 +60,7 @@ const backups = readdirSync(dir)
 
 for (const { f } of backups.slice(KEEP)) {
   unlinkSync(join(dir, f));
-  for (const ext of ["-wal", "-shm"]) rmSync(join(dir, f + ext), { force: true });
+  for (const ext of ["-wal", "-shm", "-journal"]) rmSync(join(dir, f + ext), { force: true });
 }
 
 const kb = (statSync(dest).size / 1024).toFixed(0);

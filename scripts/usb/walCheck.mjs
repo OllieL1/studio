@@ -12,12 +12,15 @@
  *
  * Two things here stop that happening quietly again:
  *
- * - `copyAtLaunch` copies studio.db, -wal and -shm byte for byte into
+ * - `copyAtLaunch` copies studio.db and the files beside it byte for byte into
  *   data/launch-copies/ before anything opens them. It has to be the raw
  *   files: VACUUM INTO (lib/backup.ts) only sees what SQLite can read, which
  *   is exactly what leaves the stranded frames out.
  * - `scanWal` finds committed frames past the point SQLite will read. If
  *   there are any, the launcher refuses to start, so nothing writes over them.
+ *
+ * Since 4 Dec 2026 Studio no longer writes a log like this (lib/db.ts), so this
+ * only matters for one left by an older version.
  *
  * Plain Node with no dependencies: it runs from the stick on both machines.
  */
@@ -124,7 +127,7 @@ export function copyAtLaunch(dataDir, { keep = KEEP, now = new Date(), stranded 
   const root = join(dataDir, COPIES);
   const dir = join(root, stamp(now) + (stranded ? KEEP_SUFFIX : ""));
   mkdirSync(dir, { recursive: true });
-  for (const name of ["studio.db", "studio.db-wal", "studio.db-shm"]) {
+  for (const name of ["studio.db", "studio.db-wal", "studio.db-shm", "studio.db-journal"]) {
     const src = join(dataDir, name);
     if (existsSync(src)) copyFileSync(src, join(dir, name));
   }
