@@ -2,11 +2,12 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { toggleItem } from "@/app/actions";
+import { deleteItem, toggleItem } from "@/app/actions";
 import { clsx } from "@/lib/clsx";
+import { CrossIcon } from "./plan/PlanParts";
 import { Tick, useShown } from "./Tick";
 
-/** The lecture's parts, ticked from the lecture page itself. */
+/** The lecture's parts, ticked or removed from the lecture page itself. */
 export function LectureChecklist({
   items,
 }: {
@@ -32,21 +33,28 @@ export function LectureChecklist({
               router.refresh();
             })
           }
+          onRemove={() =>
+            startTransition(async () => {
+              await deleteItem(i.id);
+              router.refresh();
+            })
+          }
         />
       ))}
     </div>
   );
 }
 
-function Part({ item, disabled, onToggle }: {
+function Part({ item, disabled, onToggle, onRemove }: {
   item: { id: string; label: string; done: boolean; isRevision: boolean };
   disabled: boolean;
   onToggle: () => void;
+  onRemove: () => void;
 }) {
   const [shown, setShown] = useShown(item.done);
   const id = `part-${item.id}`;
   return (
-    <div className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 transition-colors duration-[120ms] hover:bg-n-50">
+    <div className="group flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 transition-colors duration-[120ms] hover:bg-n-50">
       <Tick
         id={id}
         size="sm"
@@ -67,6 +75,14 @@ function Part({ item, disabled, onToggle }: {
       >
         <span className="tick-words">{item.label}</span>
       </label>
+      <button
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={`Remove ${item.label}`}
+        className="shrink-0 rounded p-1 text-n-300 opacity-0 transition-all duration-[120ms] hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+      >
+        <CrossIcon />
+      </button>
     </div>
   );
 }

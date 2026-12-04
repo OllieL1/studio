@@ -1,5 +1,5 @@
-import type { CalendarItem } from "./calendar";
-import { addDays, startOfDay, toISODate } from "./dates";
+import { isBlocked, type CalendarItem } from "./calendar";
+import { addDays, parseLocalDate, startOfDay, toISODate } from "./dates";
 
 /* ──────────────────────────────────────────────────────────────────────────
    The schedule as the editor draws it: one section per day, each a
@@ -168,6 +168,55 @@ export function sleepItems(from: Date, days: number, sleep: Sleep): CalendarItem
     });
   }
   return out;
+}
+
+/* ── Project tasks ───────────────────────────────────────────────────────── */
+
+export type ProjectTask = {
+  id: string;
+  title: string;
+  kind: string;
+  gradeWeight: number | null;
+  /** YYYY-MM-DD, both inclusive. */
+  span: { start: string; end: string };
+  /** Null when only the plan's own dates are left. */
+  dueAt: Date | null;
+  course: { id: string; shortName: string; colour: string } | null;
+  epic: { number: number; title: string } | null;
+  onGoogle: boolean;
+};
+
+/**
+ * One item per day a project task runs, the last of them its deadline. They
+ * share an id, so leaving the task off the plan takes it off every day.
+ */
+export function projectTaskItems(tasks: ProjectTask[], from: Date, days: number): CalendarItem[] {
+  const out: CalendarItem[] = [];
+  for (let i = 0; i < days; i++) {
+    const day = addDays(startOfDay(from), i);
+    const iso = toISODate(day);
+    for (const task of tasks) {
+      if (iso < task.span.start || iso > task.span.end) continue;
+      const isDueDay = iso === task.span.end;
+      out.push({
+        id: `task-${task.id}`, source: isDueDay ? "deadline" : "project", title: task.title,
+        start: (isDueDay ? task.dueAt ?? endOfPlanDay(iso) : day).toISOString(),
+        end: addDays(day, 1).toISOString(), allDay: true,
+        colour: task.course?.colour ?? null, courseShort: task.course?.shortName ?? null, courseId: task.course?.id ?? null,
+        href: `/tasks/${task.id}`, blocked: isDueDay && isBlocked(task.kind, task.gradeWeight), done: false,
+        kind: task.kind, gradeWeight: task.gradeWeight, location: null, editable: false, onGoogle: task.onGoogle, notes: null,
+        epic: task.epic,
+      });
+    }
+  }
+  return out;
+}
+
+/** 23:59, which the calendar reads as "sometime that day". */
+function endOfPlanDay(iso: string): Date {
+  const day = parseLocalDate(iso);
+  day.setHours(23, 59);
+  return day;
 }
 
 /**

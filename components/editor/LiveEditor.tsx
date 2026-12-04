@@ -21,6 +21,10 @@ import { createSaver } from "@/lib/editor/saveGuard";
 import { fitTextarea } from "@/lib/editor/fitTextarea";
 import { TableEditor } from "./TableEditor";
 import { ColumnsEditor } from "./ColumnsEditor";
+import { MarkdownHighlight } from "./MarkdownHighlight";
+
+/** Markdown mode's type and padding, shared with the coloured layer over it. */
+const RAW_TEXT = "font-num p-1 text-[13px] leading-[22px] text-n-800";
 
 /**
  * The writing surface: markdown that renders as you leave each block.
@@ -76,6 +80,9 @@ type Props = {
   /** Every change as it happens, unsaved - for something drawn live from
    *  the text (the knowledge base's diff). Saving still goes through onSave. */
   onChange?: (markdown: string) => void;
+  /** Colour the syntax in Markdown mode. The colours themselves come from
+   *  `.editor-high-contrast`, on whatever holds the editor. */
+  highContrast?: boolean;
 };
 
 export function LiveEditor({
@@ -95,6 +102,7 @@ export function LiveEditor({
   autoFocus = false,
   mentions = true,
   onChange,
+  highContrast = false,
 }: Props) {
   // One split, used for both: splitting twice would mint different ids and the
   // server-rendered HTML would key against blocks that no longer exist.
@@ -741,7 +749,7 @@ export function LiveEditor({
         </button>
         <button
           onClick={() => window.location.reload()}
-          className="h-7 rounded-md bg-rust-500 px-2.5 text-[11.5px] font-semibold text-white hover:bg-rust-600"
+          className="h-7 rounded-md bg-rust-500 px-2.5 text-[11.5px] font-semibold text-white hover:opacity-90"
         >
           Reload
         </button>
@@ -753,14 +761,22 @@ export function LiveEditor({
     return (
       <div className="relative">
         {conflictBanner}
-        <textarea
-          ref={rawRef}
-          value={rawText}
-          onChange={(e) => setRawText(e.target.value)}
-          onBlur={() => void persist(rawText)}
-          spellCheck
-          className={clsx("font-num block w-full resize-none overflow-hidden bg-transparent p-1 text-[13px] leading-[22px] text-n-800 outline-none", minRows || nested ? "min-h-[66px]" : "min-h-[240px]")}
-        />
+        <div className="relative">
+          <textarea
+            ref={rawRef}
+            value={rawText}
+            onChange={(e) => setRawText(e.target.value)}
+            onBlur={() => void persist(rawText)}
+            spellCheck
+            className={clsx(
+              "block w-full resize-none overflow-hidden bg-transparent outline-none",
+              RAW_TEXT,
+              highContrast && "editor-raw-ghost",
+              minRows || nested ? "min-h-[66px]" : "min-h-[240px]",
+            )}
+          />
+          {highContrast && <MarkdownHighlight text={rawText} className={RAW_TEXT} />}
+        </div>
       </div>
     );
   }

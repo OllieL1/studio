@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { lookupLinkTitle } from "@/app/actions";
 import { isHttpUrl, linkFallbackLabel, serializeMention } from "@/lib/mentions";
 import { Portal } from "@/lib/hooks/useModal";
+import { clsx } from "@/lib/clsx";
+import { highContrastClass } from "@/lib/editor/highContrastClass";
 
 /**
  * Paste a link, get a chip.
@@ -54,7 +56,7 @@ export function LinkPrompt({
   return (
     <Portal>
       <div
-        className="animate-scale-in fixed z-[90] w-[370px] rounded-lg border border-n-200 bg-n-0 p-2 shadow-[var(--shadow-pop)]"
+        className={clsx("animate-scale-in fixed z-[90] w-[370px] rounded-lg border border-n-200 bg-n-0 p-2 shadow-[var(--shadow-pop)]", highContrastClass(anchor))}
         style={{ left: pos.left, top: pos.top }}
       >
         <div className="flex items-center gap-1.5">

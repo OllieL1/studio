@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteNote, readNoteBody, setNoteTags, updateNote } from "@/app/nexusActions";
 import { LiveEditor } from "../editor/LiveEditor";
+import { HighContrastButton } from "../editor/HighContrastButton";
+import { useHighContrast } from "../editor/useHighContrast";
 import { TagPicker } from "./TagPicker";
 import { clsx } from "@/lib/clsx";
 
@@ -44,6 +46,7 @@ export function NoteEditor({
   const [saved, setSaved] = useState(true);
   const [minimal, setMinimal] = useState(false);
   const [barHovered, setBarHovered] = useState(false);
+  const { isHighContrast, toggleHighContrast } = useHighContrast();
   const [, startTransition] = useTransition();
 
   const toggleMinimal = useCallback(() => setMinimal((m) => !m), []);
@@ -165,6 +168,8 @@ export function NoteEditor({
     </a>
   );
 
+  const highContrastButton = <HighContrastButton isOn={isHighContrast} onToggle={toggleHighContrast} />;
+
   const markdownLink = (
     <a
       href={markdownHref}
@@ -184,7 +189,8 @@ export function NoteEditor({
   return (
     // One tree for both layouts - only classes change - so the editor is never
     // remounted (and what was typed since the page loaded never lost).
-    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] overflow-y-auto bg-n-0" : "space-y-4")}>
+    // m-0: the parent's space-y margin would shrink a fixed layer (#37).
+    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4", minimal && isHighContrast && "editor-high-contrast")}>
       {minimal && (
         // Ultra-minimal: the bar is a 12px strip until the pointer nears it.
         <div
@@ -203,6 +209,7 @@ export function NoteEditor({
               {status}
               {modeToggle}
               {pdfLink}
+              {highContrastButton}
               {markdownLink}
               {focusButton}
             </div>
@@ -268,6 +275,7 @@ export function NoteEditor({
         {modeToggle}
         {focusButton}
         {pdfLink}
+        {highContrastButton}
         {markdownLink}
         <button
           onClick={() => {
@@ -296,11 +304,12 @@ export function NoteEditor({
         />
       )}
 
-      <div className={clsx(minimal ? "mx-auto w-full max-w-[760px] px-5 py-8" : "card px-3 py-3 sm:px-5")}>
+      <div className={clsx(minimal ? "mx-auto w-full max-w-[760px] px-5 py-8" : "card px-3 py-3 sm:px-5", isHighContrast && "editor-high-contrast")}>
         <LiveEditor
           initial={note.body}
           initialHtml={initialHtml}
           minimal={minimal}
+          highContrast={isHighContrast}
           onSave={(body, expectedBody) => updateNote(note.id, { body, expectedBody })}
           latest={() => readNoteBody(note.id)}
           onSavedChange={setSaved}

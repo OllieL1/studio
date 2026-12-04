@@ -8,6 +8,8 @@ import { docHref, titleOf } from "@/lib/kb";
 import { pdfTab } from "@/lib/pdfTab";
 import { isModeToggle, MODE_SHORTCUT } from "@/lib/editor/shortcuts";
 import { LiveEditor } from "../editor/LiveEditor";
+import { HighContrastButton } from "../editor/HighContrastButton";
+import { useHighContrast } from "../editor/useHighContrast";
 import { clsx } from "@/lib/clsx";
 import { DiffStatsLabel, KbDiff, useDiff } from "./KbDiff";
 import { KbCommitDialog, type CommitFile } from "./KbCommitDialog";
@@ -85,6 +87,7 @@ export function KbEditor({
   };
 
   const [raw, setRaw] = useState(false);
+  const { isHighContrast, toggleHighContrast } = useHighContrast();
   const [diffOpen, setDiffOpen] = useState(true);
   const [dialog, setDialog] = useState(false);
   const [nothing, setNothing] = useState(false);
@@ -279,6 +282,7 @@ export function KbEditor({
           </a>
         )}
         <button onClick={() => void exportPdf()} className={btn} title="Export this doc to PDF - as it is in Studio, uncommitted changes included">PDF</button>
+        <HighContrastButton isOn={isHighContrast} onToggle={toggleHighContrast} />
         <button onClick={remove} disabled={busy} className={clsx(btn, "text-n-500 hover:bg-danger-soft hover:text-danger")}>Delete</button>
       </div>
       {error && <p className="text-[12px] text-danger">{error}</p>}
@@ -299,7 +303,7 @@ export function KbEditor({
         </div>
       )}
 
-      <div className="card px-3 py-3 sm:px-5">
+      <div className={clsx("card px-3 py-3 sm:px-5", isHighContrast && "editor-high-contrast")}>
         <LiveEditor
           key={generation}
           initial={editorText}
@@ -307,6 +311,7 @@ export function KbEditor({
           onSave={save}
           onChange={onChange}
           mentions={false}
+          highContrast={isHighContrast}
           raw={raw}
           onRawChange={setRaw}
           placeholder="Write in markdown. [ inserts blocks. Claude reads this exactly as written. ⌘S to commit."

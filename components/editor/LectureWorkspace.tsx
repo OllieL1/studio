@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isModeToggle, MODE_SHORTCUT } from "@/lib/editor/shortcuts";
 import { pdfTab } from "@/lib/pdfTab";
 import { LiveEditor } from "./LiveEditor";
+import { HighContrastButton } from "./HighContrastButton";
+import { useHighContrast } from "./useHighContrast";
 import { Attachments, useUploader, type AttachedFile } from "./Attachments";
 import { LectureChecklist } from "../LectureChecklist";
 import { NotebookLocation } from "../NotebookLocation";
@@ -51,6 +53,7 @@ export function LectureWorkspace({
   const [slides, setSlides] = useState<string | null>(null);
   const [split, setSplit] = useState(52);
   const [barHovered, setBarHovered] = useState(false);
+  const { isHighContrast, toggleHighContrast } = useHighContrast();
   const surface = useRef<HTMLDivElement>(null);
 
   // A PDF dropped anywhere on the note attaches as the slides: the whole card,
@@ -156,6 +159,7 @@ export function LectureWorkspace({
       initial={initial}
       initialHtml={initialHtml}
       minimal={minimal}
+      highContrast={isHighContrast}
       raw={raw}
       onRawChange={setRaw}
       onSavedChange={setSaved}
@@ -258,6 +262,7 @@ export function LectureWorkspace({
           <path d="M7 6.9v3.2M5.7 8.8 7 10.1l1.3-1.3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </a>
+      <HighContrastButton isOn={isHighContrast} onToggle={toggleHighContrast} />
       <button
         onClick={toggleMinimal}
         className={clsx(
@@ -322,8 +327,10 @@ export function LectureWorkspace({
         {...dropProps}
         className={clsx(
           minimal
-            ? "animate-fade-in fixed inset-0 z-[60] overflow-y-auto bg-n-0"
+            // m-0: the parent's space-y margin would shrink a fixed layer (#37).
+            ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0"
             : "card relative px-3 py-3 sm:px-5",
+          isHighContrast && "editor-high-contrast",
         )}
       >
         {dragging && (
@@ -400,7 +407,7 @@ export function LectureWorkspace({
 
       {/* ── Time drawer ──────────────────────────────────────────────────── */}
       {showTime && (
-        <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Time on this lecture">
+        <div className="fixed inset-0 z-[70] m-0" role="dialog" aria-modal="true" aria-label="Time on this lecture">
           <div className="animate-fade-in absolute inset-0 bg-[var(--scrim)] backdrop-blur-[1px]" onClick={() => setShowTime(false)} />
           <div className="animate-slide-in absolute inset-y-0 right-0 w-full max-w-[420px] overflow-y-auto border-l border-n-100 bg-n-25 p-4 shadow-[var(--shadow-pop)]">
             <div className="mb-3 flex items-center justify-between">

@@ -20,6 +20,7 @@ const SOURCE_LABEL: Record<CalendarItem["source"], string> = {
   google: "Google Calendar",
   plan: "Planned block",
   sleep: "Sleep",
+  project: "Project task",
 };
 
 /**

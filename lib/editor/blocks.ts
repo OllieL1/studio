@@ -18,16 +18,16 @@ export type Block = {
   kind: BlockKind;
 };
 
-const FENCE = /^\s*(```|~~~)/;
-const HEADING = /^\s{0,3}#{1,6}\s/;
+export const FENCE = /^\s*(```|~~~)/;
+export const HEADING = /^\s{0,3}#{1,6}\s/;
 const LIST = /^\s*([-*+]|\d+[.)])\s/;
 const QUOTE = /^\s*>/;
-const RULE = /^\s*([-*_])\s*(\1\s*){2,}$/;
+export const RULE = /^\s*([-*_])\s*(\1\s*){2,}$/;
 const TABLE_ROW = /\|/;
 const TABLE_SEP = /^\s*\|?[\s:|-]*-[\s:|-]*\|/;
 const MATH = /^\s*\$\$/;
 /** `::: columns` … `:::`, with `|||` between the two sides. */
-const CONTAINER = /^\s*:::\s*(\w+)?/;
+export const CONTAINER = /^\s*:::\s*(\w+)?/;
 export const COLUMN_SPLIT = "|||";
 /** Obsidian-style callout: `> [!note]`, optionally with a title after it. */
 const CALLOUT = /^\s*>\s*\[!(\w+)\]\s*(.*)$/;

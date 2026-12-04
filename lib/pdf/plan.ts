@@ -91,7 +91,7 @@ function overview(doc: PDFKit.PDFDocument, input: PlanPdfInput, days: PlanPdfInp
       const deadline = item.source === "deadline";
       if (deadline) checkbox(doc, x, y + 0.5, 9);
       else dot(doc, x + 3.5, y + 5, "#a8a29e");
-      const label = `${deadline ? "Due " : ""}${item.courseShort ? `${item.courseShort} · ` : ""}${item.title}`;
+      const label = `${deadline ? "Due " : ""}${item.courseShort ? `${item.courseShort} · ` : ""}${numberedTitle(item)}`;
       doc.font(deadline ? "bold" : "body").fontSize(SANS_SMALL).fillColor(deadline ? INK : MUTED);
       const h = doc.heightOfString(label, { width: colW - 13 });
       doc.text(label, x + 13, y, { width: colW - 13 });
@@ -226,7 +226,7 @@ function dayPage(doc: PDFKit.PDFDocument, input: PlanPdfInput, day: PlanPdfInput
     y = sideHeading(doc, "Due", sideX, y, sideW);
     for (const { item } of deadlines) {
       checkbox(doc, sideX, y, BOX, item.colour ?? undefined);
-      const label = `${item.courseShort ? `${item.courseShort} · ` : ""}${item.title}${item.gradeWeight != null ? `  ${fmtWeight(item.gradeWeight)}%` : ""}`;
+      const label = `${item.courseShort ? `${item.courseShort} · ` : ""}${numberedTitle(item)}${item.gradeWeight != null ? `  ${fmtWeight(item.gradeWeight)}%` : ""}`;
       doc.font("body").fontSize(9).fillColor(INK);
       const h = doc.heightOfString(label, { width: sideW - BOX - 8 });
       doc.text(label, sideX + BOX + 8, y + 0.5, { width: sideW - BOX - 8 });
@@ -239,8 +239,9 @@ function dayPage(doc: PDFKit.PDFDocument, input: PlanPdfInput, day: PlanPdfInput
     for (const { item } of allDay) {
       dot(doc, sideX + 3, y + 5, item.colour ?? "#a8a29e");
       doc.font("body").fontSize(9).fillColor(MUTED);
-      const h = doc.heightOfString(item.title, { width: sideW - 14 });
-      doc.text(item.title, sideX + 14, y + 0.5, { width: sideW - 14 });
+      const label = numberedTitle(item);
+      const h = doc.heightOfString(label, { width: sideW - 14 });
+      doc.text(label, sideX + 14, y + 0.5, { width: sideW - 14 });
       y += Math.max(h, 10) + 7;
     }
     y += 8;
@@ -274,6 +275,11 @@ function checkbox(doc: PDFKit.PDFDocument, x: number, y: number, size: number, c
 
 function dot(doc: PDFKit.PDFDocument, x: number, y: number, colour: string) {
   doc.circle(x, y, 2.2).fill(colour);
+}
+
+/** "#1 Diff parser" for a project task in an epic, otherwise just the title. */
+function numberedTitle(item: CalendarItem) {
+  return item.epic ? `#${item.epic.number} ${item.title}` : item.title;
 }
 
 function courseOf(id: string | null, courses: Map<string, PlanPdfCourse>) {

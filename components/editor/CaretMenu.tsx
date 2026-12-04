@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Portal } from "@/lib/hooks/useModal";
 import { clsx } from "@/lib/clsx";
+import { highContrastClass } from "@/lib/editor/highContrastClass";
 
 /**
  * The shell behind the `[` and `@` menus.
@@ -101,6 +102,7 @@ export function CaretMenu<T>({
         className={clsx(
           "animate-scale-in fixed z-[90] max-h-[280px] overflow-y-auto rounded-lg border border-n-200 bg-n-0 p-1 shadow-[var(--shadow-pop)]",
           items.length === 0 && "p-0",
+          highContrastClass(anchor),
         )}
         style={{ left: pos.left, top: pos.top, width }}
       >
