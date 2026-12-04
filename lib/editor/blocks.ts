@@ -162,21 +162,29 @@ export function retype(b: Block): Block {
 /* ── Typing helpers ──────────────────────────────────────────────────────── */
 
 /**
- * What Enter should do inside a list: continue it, or end it.
+ * What Enter should do inside a list: continue it, step out a level, or end it.
  *
- * Pressing Enter on an empty item is how every editor lets you leave a list,
- * so that returns `exit` and the caller turns the block into a paragraph.
+ * Pressing Enter on an empty item is how every editor lets you leave a list.
+ * A nested one steps back a level at a time (`outdent`, the same as Shift-Tab);
+ * only at the root does it return `exit`, and the caller starts a new block.
  */
-export function listContinuation(text: string, caret: number): { insert: string } | { exit: true; text: string } | null {
+export function listContinuation(
+  text: string,
+  caret: number,
+): { insert: string } | { outdent: true } | { exit: true; text: string } | null {
   const before = text.slice(0, caret);
   const line = before.slice(before.lastIndexOf("\n") + 1);
   const m = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line);
   if (!m) return null;
 
   const [, indent, marker, space, task, rest] = m;
-  if (!rest.trim() && !task?.trim()) {
-    // Empty item: drop the marker and leave the list.
-    return { exit: true, text: text.slice(0, caret - line.length) + text.slice(caret) };
+  const newline = text.indexOf("\n", caret);
+  const lineEnd = newline === -1 ? text.length : newline;
+  // Text after the caret counts too: "- |one" isn't an empty item.
+  if (!rest.trim() && !text.slice(caret, lineEnd).trim()) {
+    if (indent) return { outdent: true };
+    // Empty item at the root: drop the marker and leave the list.
+    return { exit: true, text: text.slice(0, caret - line.length) + text.slice(lineEnd) };
   }
 
   const next = /^\d/.test(marker) ? `${parseInt(marker, 10) + 1}${marker.slice(-1)}` : marker;
