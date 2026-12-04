@@ -118,10 +118,12 @@ function createDb() {
 
 export type Db = ReturnType<typeof createDb>;
 
-/** Single instance, cached across hot reloads in dev so we don't exhaust
- *  connections. */
+/**
+ * One client for the whole process. The build puts a copy of this file in
+ * several bundles, and each would otherwise open its own connection: on 4 Dec
+ * 2026 they locked each other out of leaving WAL mode. It also covers hot
+ * reloads in dev.
+ */
 const globalForPrisma = globalThis as unknown as { prisma?: Db };
 
-export const db = globalForPrisma.prisma ?? createDb();
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+export const db = (globalForPrisma.prisma ??= createDb());

@@ -34,6 +34,7 @@ test("a database left in WAL mode keeps its log's changes and moves off it", asy
   old.close();
 
   process.env.DATABASE_URL = `file:${file}`;
+  (process.env as Record<string, string>).NODE_ENV = "production";
   const { db } = await import("../lib/db");
   const rows = await db.$queryRawUnsafe<{ n: bigint }[]>("SELECT count(*) AS n FROM Sample");
   assert.equal(Number(rows[0].n), 2);
@@ -41,6 +42,8 @@ test("a database left in WAL mode keeps its log's changes and moves off it", asy
   const [sync] = await db.$queryRawUnsafe<{ synchronous: bigint }[]>("PRAGMA synchronous");
   assert.equal(Number(sync.synchronous), 2, "FULL");
   assert.equal(existsSync(`${file}-wal`), false);
+  // Every bundle in the production build has to share this one client.
+  assert.equal((globalThis as unknown as { prisma?: unknown }).prisma, db);
   await db.$disconnect();
 });
 
