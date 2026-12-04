@@ -286,5 +286,13 @@
     "status": "done",
     "note": "Project has a new Plan tab. It works like the weekly schedule, but as one continuous list to the deadline, with w/b pointers on the left and supervisor meetings on the right (click one to open it). 13 January and 26 March are full-width bands.\n\nPress Enter and type, e.g. \"#1 Diff parser 11/12 - 14/12\". A length like 3d works too, and with no date it follows the entry above. \"epic Core engine\" makes the next numbered epic, and #1 puts work in it. Epics are groups, so they aren't tasks themselves.\n\nShift+left/right moves an entry by a day, or everything unfinished in an epic. Space ticks off, E edits, Backspace removes, P opens the Gantt. Late work is red and says how late.\n\nEntries are drafts until you press Create tasks (G). After that, changes in Plan or in Tasks show in both. Removing an entry cancels its task rather than deleting it.\n\nThe new Gantt gives every task its own row with its full title, and replaces the old chart on Overview. The schedule PDF is unchanged, so it doesn't show drafts. The 23 tasks from the old workplan are deleted by this update.",
     "at": "2026-12-03T12:20:51.408Z"
+  },
+  {
+    "id": "cmx8w68n2001715dsbm5p1yz8",
+    "number": 37,
+    "title": "in the focus mode on the editors, the white background has a small gap at the bottom where we can see the dots background.",
+    "status": "done",
+    "note": "The focus layer was picking up the spacing meant for the page behind it, so it stopped 16-20px short whenever something followed the editor (the contents card on a lecture, \"Mentioned in\" on a note). It now fills the full height of the window, on lectures and notes. The time drawer had the same gap and is fixed too.",
+    "at": "2026-12-04T11:29:07.470Z"
   }
 ]

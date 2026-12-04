@@ -322,7 +322,8 @@ export function LectureWorkspace({
         {...dropProps}
         className={clsx(
           minimal
-            ? "animate-fade-in fixed inset-0 z-[60] overflow-y-auto bg-n-0"
+            // m-0: the parent's space-y margin would shrink a fixed layer (#37).
+            ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0"
             : "card relative px-3 py-3 sm:px-5",
         )}
       >
@@ -400,7 +401,7 @@ export function LectureWorkspace({
 
       {/* ── Time drawer ──────────────────────────────────────────────────── */}
       {showTime && (
-        <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Time on this lecture">
+        <div className="fixed inset-0 z-[70] m-0" role="dialog" aria-modal="true" aria-label="Time on this lecture">
           <div className="animate-fade-in absolute inset-0 bg-[var(--scrim)] backdrop-blur-[1px]" onClick={() => setShowTime(false)} />
           <div className="animate-slide-in absolute inset-y-0 right-0 w-full max-w-[420px] overflow-y-auto border-l border-n-100 bg-n-25 p-4 shadow-[var(--shadow-pop)]">
             <div className="mb-3 flex items-center justify-between">

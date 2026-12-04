@@ -184,7 +184,8 @@ export function NoteEditor({
   return (
     // One tree for both layouts - only classes change - so the editor is never
     // remounted (and what was typed since the page loaded never lost).
-    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] overflow-y-auto bg-n-0" : "space-y-4")}>
+    // m-0: the parent's space-y margin would shrink a fixed layer (#37).
+    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4")}>
       {minimal && (
         // Ultra-minimal: the bar is a 12px strip until the pointer nears it.
         <div
