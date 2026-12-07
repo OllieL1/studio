@@ -4,17 +4,24 @@ import { sharedReconnect, withRecovery } from "./dbRecovery";
 /**
  * One connection, and SQLite tuned for a stick.
  *
- * The database lives on USB flash, where a write is slow and - in SQLite's
- * default rollback journal - holds an exclusive lock that every reader has to
- * wait behind. That contention is what a P1008 socket timeout looks like, and
- * one showed up on 28 Sep 2026 while the `@` menu was querying in the
- * background.
+ * The database lives on USB flash, where a write is slow. A single pooled
+ * connection means queries queue in order rather than racing each other for
+ * the file (that contention was a P1008 socket timeout on 28 Sep 2026), and
+ * `busy_timeout` makes anything that does still collide wait instead of
+ * failing.
  *
- * WAL removes the contention: readers no longer block on the writer. A single
- * pooled connection then means queries queue in order rather than racing each
- * other for the file, and `busy_timeout` makes anything that does still
- * collide wait instead of failing. `VACUUM INTO` (lib/backup.ts) stays correct
- * under WAL, so backups are unaffected.
+ * Not WAL, which this used until 4 Dec 2026. When the laptop sleeps, the stick
+ * drops out and loses whatever Windows hadn't written to it yet. WAL with
+ * `synchronous = NORMAL` leaves finished saves in that state, and its index
+ * lives in memory shared by every connection in the process. So after a sleep
+ * the index pointed at log frames that no longer existed, and reconnecting
+ * picked up the same index: every read failed (SQLITE_IOERR_SHORT_READ, 522)
+ * until Studio was restarted.
+ *
+ * A rollback journal has no shared index, so a new connection starts clean,
+ * and FULL puts each save on the stick before it counts as done. PERSIST keeps
+ * the journal file between saves instead of deleting it: about 15 ms a save on
+ * the stick, against 34 ms for DELETE.
  *
  * If the stick drops out, that one connection is left holding a dead file
  * handle. The client below reopens it on a disk I/O error (lib/dbRecovery.ts).
@@ -30,14 +37,17 @@ function connectionUrl(): string | undefined {
 }
 
 /**
- * `journal_mode` is stored in the file, so it only really has to be set once;
- * the other two are per-connection, so they are set again on every new
- * connection.
+ * All of these are per-connection, so they are set again on every new one.
+ * `journal_mode` also folds in and removes the log of a database still in WAL.
  */
 async function tune(client: PrismaClient): Promise<void> {
-  for (const pragma of ["busy_timeout = 10000", "journal_mode = WAL", "synchronous = NORMAL"]) {
-    await client.$queryRawUnsafe(`PRAGMA ${pragma}`).catch(() => {});
-  }
+  // Sent together, not one after another: waiting for each would let the
+  // first real queries run in between, before the settings apply.
+  await Promise.all(
+    ["busy_timeout = 10000", "journal_mode = PERSIST", "synchronous = FULL"].map((pragma) =>
+      client.$queryRawUnsafe(`PRAGMA ${pragma}`).catch(() => {}),
+    ),
+  );
 }
 
 /** How long a replaced client is left to finish its in-flight queries. */
@@ -108,10 +118,12 @@ function createDb() {
 
 export type Db = ReturnType<typeof createDb>;
 
-/** Single instance, cached across hot reloads in dev so we don't exhaust
- *  connections. */
+/**
+ * One client for the whole process. The build puts a copy of this file in
+ * several bundles, and each would otherwise open its own connection: on 4 Dec
+ * 2026 they locked each other out of leaving WAL mode. It also covers hot
+ * reloads in dev.
+ */
 const globalForPrisma = globalThis as unknown as { prisma?: Db };
 
-export const db = globalForPrisma.prisma ?? createDb();
-
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+export const db = (globalForPrisma.prisma ??= createDb());

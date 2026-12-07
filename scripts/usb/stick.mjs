@@ -7,7 +7,7 @@
  *
  *   sudo mkdir -p /mnt/d && sudo mount -t drvfs D: /mnt/d -o uid=$(id -u),gid=$(id -g)
  */
-import { copyFileSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { execFileSync, execSync } from "node:child_process";
 
 export function findStick() {
@@ -34,8 +34,8 @@ export function findStick() {
  * Whether Studio is running from the stick right now - a description, or null.
  *
  * Its database must never be copied or replaced while it is: SQLite keeps
- * recent changes in "studio.db-wal", and a studio.db replaced underneath a
- * live (or later reopened) WAL gets those changes replayed over it. That's
+ * changes in files beside it (SIDECARS), and a studio.db replaced underneath
+ * live (or later reopened) ones gets those changes replayed over it. That's
  * how the 19 Oct deploy scrambled the weekly schedule's tables.
  */
 export async function studioRunning(stick) {
@@ -63,31 +63,52 @@ export async function studioRunning(stick) {
 }
 
 /**
- * Copy a database that may have a leftover "-wal" (closing Studio's window
- * ends it without folding its last changes into studio.db - that's normal
- * and safe for SQLite) into one self-contained file at `dest`. Only call it
- * while Studio isn't running. Returns whether there was anything to fold.
+ * The files SQLite keeps beside a database. "-journal" undoes a save that was
+ * cut off part-way; "-wal" holds saved changes from when Studio used WAL.
+ * Leaving either behind, or leaving one beside a different database, corrupts
+ * it.
+ */
+export const SIDECARS = ["-wal", "-shm", "-journal"];
+
+/** Whether a journal has a save to undo. A finished one has its header zeroed. */
+function hotJournal(file) {
+  return existsSync(file) && statSync(file).size > 0 && readFileSync(file)[0] !== 0;
+}
+
+/** Copy a database with the changes beside it, replacing whatever is at `dest`. */
+export function copyWithSidecars(src, dest) {
+  for (const ext of ["", ...SIDECARS]) rmSync(dest + ext, { force: true });
+  copyFileSync(src, dest);
+  // Not "-shm": SQLite rebuilds it.
+  for (const ext of ["-wal", "-journal"]) if (existsSync(src + ext)) copyFileSync(src + ext, dest + ext);
+}
+
+/**
+ * Copy a database that may have changes left beside it (closing Studio's
+ * window ends it without tidying up - that's normal and safe for SQLite) into
+ * one self-contained file at `dest`. Only call it while Studio isn't running.
+ * Returns whether there was anything to fold.
  */
 export async function foldedCopy(src, dest) {
-  for (const f of [dest, `${dest}-wal`, `${dest}-shm`]) rmSync(f, { force: true });
-  copyFileSync(src, dest);
-  const hadWal = existsSync(`${src}-wal`) && statSync(`${src}-wal`).size > 0;
-  if (!hadWal) return false;
-  copyFileSync(`${src}-wal`, `${dest}-wal`);
+  copyWithSidecars(src, dest);
+  const pending = (existsSync(`${dest}-wal`) && statSync(`${dest}-wal`).size > 0) || hotJournal(`${dest}-journal`);
+  if (!pending) {
+    for (const ext of SIDECARS) rmSync(dest + ext, { force: true });
+    return false;
+  }
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(dest);
   db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   const ok = Object.values(db.prepare("PRAGMA quick_check").get())[0];
   db.close();
-  rmSync(`${dest}-wal`, { force: true });
-  rmSync(`${dest}-shm`, { force: true });
+  for (const ext of SIDECARS) rmSync(dest + ext, { force: true });
   if (ok !== "ok") throw new Error(`the database didn't pass SQLite's check after folding: ${ok}`);
   return true;
 }
 
-/** Size and modified time of a database and its WAL - to notice if it changed. */
+/** Size and modified time of a database and the changes beside it - to notice if it changed. */
 export function fingerprint(db) {
-  return [db, `${db}-wal`].map((f) => (existsSync(f) ? `${statSync(f).size}@${statSync(f).mtimeMs}` : "-")).join(" ");
+  return [db, `${db}-wal`, `${db}-journal`].map((f) => (existsSync(f) ? `${statSync(f).size}@${statSync(f).mtimeMs}` : "-")).join(" ");
 }
 
 /** A Windows drive seen from WSL (9p/drvfs): SQLite locking is unreliable there. */

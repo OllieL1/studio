@@ -31,7 +31,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findStick, fingerprint, foldedCopy, isWindowsDrive, studioRunning } from "./stick.mjs";
+import { SIDECARS, findStick, fingerprint, foldedCopy, isWindowsDrive, studioRunning } from "./stick.mjs";
 import { scanWal } from "./walCheck.mjs";
 import { applyResolutions, readResolutions } from "../queue/lib.mjs";
 
@@ -237,9 +237,9 @@ if (!existsSync(db)) {
 // ── 5. Apply schema changes to the stick's database ─────────────────────
 step("Database migrations");
 // SQLite can't lock files reliably on a Windows drive seen from WSL, so
-// migrate a local copy and copy it back. The copy takes studio.db-wal with
-// it: closing Studio's window leaves its last changes there, and writing a
-// new studio.db back beside an old WAL would get them replayed over it.
+// migrate a local copy and copy it back. The copy takes the files beside it
+// too (SIDECARS): closing Studio's window can leave changes there, and writing
+// a new studio.db back beside old ones would get them replayed over it.
 // A log with saved changes past a gap (scripts/usb/walCheck.mjs) would be
 // lost here: folding it in reads only up to the gap, and the write-back
 // deletes it.
@@ -288,11 +288,11 @@ if (viaCopy && (applied || resolved.length)) {
     die(`The stick's database changed while migrating${running ? ` - ${running.toLowerCase()}` : ""}. Nothing was written back; close Studio and deploy again.`);
   }
   // Swap in the migrated file so that at no point is there a new studio.db
-  // beside an old WAL. If this is interrupted, studio.db.migrated holds
+  // beside an old WAL or journal. If this is interrupted, studio.db.migrated holds
   // everything.
   const next = `${db}.migrated`;
   writeFileSync(next, readFileSync(work));
-  for (const f of [`${db}-wal`, `${db}-shm`]) rmSync(f, { force: true });
+  for (const ext of SIDECARS) rmSync(db + ext, { force: true });
   renameSync(next, db);
 }
 info(applied ? `${applied} migration(s) applied` : "already up to date");
