@@ -85,6 +85,26 @@ test("schedule: a busy project spills onto more pages", async () => {
   assert.ok(pages(buf) > 1, `expected multiple pages, got ${pages(buf)}`);
 });
 
+const planEntry = (i: number, over: Record<string, unknown> = {}) => ({
+  id: `p${i}`, title: `Plan entry ${i} with a title long enough to wrap onto a second line`,
+  start: "2026-10-05", end: "2026-10-20", epicId: "e1", taskId: i % 3 ? "t" : null, done: i % 4 === 0, ...over,
+});
+const planOf = (entries: ReturnType<typeof planEntry>[]) => ({
+  entries, epics: [{ id: "e1", number: 1, title: "Core engine", start: "2026-10-05" }],
+  meetings: [{ id: "m", title: "Supervisor", date: "2026-10-14" }], today: "2026-10-12",
+});
+
+test("schedule: the plan Gantt fits a small plan on one page", async () => {
+  const buf = await buildSchedulePdf({ ...schedInput([]), plan: planOf([planEntry(1), planEntry(2, { epicId: null })]) });
+  assert.ok(isPdf(buf));
+  assert.equal(pages(buf), 1);
+});
+
+test("schedule: a long plan Gantt runs onto more pages", async () => {
+  const buf = await buildSchedulePdf({ ...schedInput([]), plan: planOf(Array.from({ length: 60 }, (_, i) => planEntry(i))) });
+  assert.ok(pages(buf) > 2, `expected several pages, got ${pages(buf)}`);
+});
+
 /* ── Stats ── */
 
 const statsSessions = (n: number): StatSession[] =>

@@ -1,14 +1,18 @@
 import { fmtWeight } from "../format";
-import { fmtDateLongYear, fmtDayDate, startOfWeek } from "../dates";
-import { stackRows, timelinePosition, timelineWeeks } from "../project";
+import { fmtDateLongYear, fmtDayDate, parseLocalDate, startOfWeek } from "../dates";
+import { stackRows } from "../project";
+import {
+  daysBetween, daysLate, epicColour, fmtSpan as fmtPlanSpan, ganttGroups, ganttRange, MILESTONES, shiftDay, spanDays,
+  type GanttGroup, type PlanEntry, type PlanEpic, type PlanMeeting,
+} from "../projectPlan";
 import { contentWidth, footers, newDoc, FAINT, INK, MARGIN, MUTED, RULE, RUST } from "./doc";
 
 /**
  * The project schedule as a real document: what the project is, where it
  * stands, the whole runway drawn as a chart, then every item week by week.
  *
- * The chart is drawn from the same timeline maths as the screen
- * (lib/project.ts), so the paper copy and the app can't drift apart.
+ * The chart is drawn from the same plan maths as the screen's Gantt
+ * (lib/projectPlan.ts), so the paper copy and the app can't drift apart.
  */
 
 export type SchedItem = {
@@ -27,12 +31,15 @@ export type SchedInput = {
   pace: { loggedHours: number; neededPerWeek: number | null; recentPerWeek: number; weeksLeft: number };
   progress: { percent: number; tasksDone: number; tasksTotal: number };
   timeline: { items: SchedItem[]; from: Date; to: Date };
+  /** The project plan, drawn as the Gantt chart on the Plan card. */
+  plan?: SchedPlan;
   /** Open tasks with neither a start nor a due date. */
   undated: string[];
   generatedAt: Date;
 };
 
-const ROW_LABEL = { meeting: "Meetings", deadline: "Deadlines", task: "Tasks" } as const;
+export type SchedPlan = { entries: PlanEntry[]; epics: PlanEpic[]; meetings: PlanMeeting[]; today: string };
+
 const KIND_LABEL = { meeting: "Meeting", deadline: "Deadline", task: "Task" } as const;
 
 export async function buildSchedulePdf(input: SchedInput): Promise<Buffer> {
@@ -45,7 +52,7 @@ export async function buildSchedulePdf(input: SchedInput): Promise<Buffer> {
 
   header(doc, input);
   outline(doc, input);
-  chart(doc, input);
+  gantt(doc, input.plan);
   byWeek(doc, input);
   footers(doc, `Studio  ·  ${input.course.code}  ·  ${fmtDateLongYear(input.generatedAt)}`);
 
@@ -114,169 +121,253 @@ function outline(doc: PDFKit.PDFDocument, { course, pace, progress, timeline }: 
   doc.y += 18;
 }
 
-/* ── The runway ──────────────────────────────────────────────────────────── */
+/* ── The plan, as on screen ──────────────────────────────────────────────── */
 
-const LANE = 15; // pt per stacked lane of task bars
-const BAR = 11; // bar height within a lane
-const LABEL_PT = 6.8;
+// The screen's colours (app/globals.css, light theme), so paper and app match.
+const N50 = "#f5f3ef";
+const N100 = "#ece8e2";
+const N200 = "#dcd7ce";
+const N500 = "#756e63";
+const N900 = "#1a1714";
+const RUST_100 = "#f3e5da";
+const RUST_500 = "#b06740";
+const DANGER = "#a8556a";
+const DANGER_INK = "#7a3245";
 
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const TITLE_COL = 196; // the sticky title column on screen
+const TITLE_PT = 8.5;
+const TITLE_LINE = 10.5;
+const ROW_PAD = 4; // above and below a row's title
+const BAR_H = 9;
+const SPAN_PT = 6.3;
 
-function chart(doc: PDFKit.PDFDocument, { timeline, course, generatedAt }: SchedInput) {
+/** A hex colour mixed toward white: `amount` 1 is the colour, 0 is white. */
+function mix(hex: string, amount: number) {
+  const m = hex.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return hex;
+  const c = (v: string) => Math.round(255 + (parseInt(v, 16) - 255) * amount).toString(16).padStart(2, "0");
+  return `#${c(m[1])}${c(m[2])}${c(m[3])}`;
+}
+
+type GanttRowLayout =
+  | { kind: "epic"; group: GanttGroup; lines: string[]; h: number }
+  | { kind: "entry"; entry: PlanEntry; colour: string; lines: string[]; h: number };
+
+/**
+ * The plan drawn the way the Plan card draws it (components/project/plan/
+ * PlanGantt.tsx): one group per epic in its colour, every entry on a row of
+ * its own with its full title on the left, so nothing overlaps; drafts
+ * dashed, finished work faded and struck through, late work in red; week
+ * lines, today's column and the milestones behind the bars. The date header
+ * repeats on every page the chart runs onto.
+ */
+function gantt(doc: PDFKit.PDFDocument, plan: SchedPlan | undefined) {
   const width = contentWidth(doc);
-  const labelWidth = 62;
-  const left = MARGIN + labelWidth;
-  const right = left + width - labelWidth;
-  const plot = right - left;
-  const weeks = timelineWeeks(timeline.from, timeline.to);
-  const at = (iso: string | Date) => left + timelinePosition(typeof iso === "string" ? new Date(iso) : iso, weeks) * plot;
+  const bottomLimit = () => doc.page.height - MARGIN - 16;
 
-  const meetings = timeline.items.filter((i) => i.row === "meeting");
-  const deadlines = timeline.items.filter((i) => i.row === "deadline");
-  const tasks = timeline.items.filter((i) => i.row === "task");
-
-  // Everything that carries a label is laid out first, in points, so a label
-  // sitting outside its mark is stacked clear of its neighbours rather than
-  // printed over them.
-  doc.font("bold").fontSize(6.5);
-  const flags = deadlines.map((d) => {
-    const label = `${clip(d.title, 34)}  ${fmtShort(new Date(d.end))}`;
-    const w = doc.widthOfString(label) + 8;
-    const x = at(d.end);
-    const flip = x + w > right;
-    return { d, label, w, x, bx: flip ? x - w : x };
-  });
-  const flagLanes = stackRows(flags.map((f) => ({ start: f.bx, end: f.bx + f.w + 3 })));
-  const flagLaneCount = Math.max(1, ...flagLanes.map((r) => r + 1));
-
-  doc.font("body").fontSize(6.5);
-  const pins = meetings.map((m) => {
-    const label = clip(m.title, 24);
-    const w = doc.widthOfString(label);
-    const x = at(m.start);
-    const flip = x + 7 + w > right;
-    return { m, label, x, lx: flip ? x - 7 - w : x + 7, start: flip ? x - 7 - w : x - 4, end: flip ? x + 4 : x + 7 + w };
-  });
-  const pinLanes = stackRows(pins.map((p) => ({ start: p.start, end: p.end + 3 })));
-  const pinLaneCount = Math.max(1, ...pinLanes.map((r) => r + 1));
-
-  doc.font("body").fontSize(LABEL_PT);
-  const bars = tasks.map((t) => {
-    const x = at(t.start);
-    const w = Math.max(at(t.end) - x, 4);
-    const label = t.title;
-    const lw = doc.widthOfString(label);
-    const inside = lw + 9 <= w;
-    // Too long for its bar: the label goes beside it, on whichever side has room.
-    const flip = !inside && x + w + 4 + lw > right;
-    const lx = inside ? x + 5 : flip ? x - 4 - lw : x + w + 4;
-    return { t, x, w, label, inside, lx, start: Math.min(x, lx), end: Math.max(x + w, lx + lw) };
-  });
-  const lanes = stackRows(bars.map((b) => ({ start: b.start, end: b.end + 3 })));
-  const laneCount = Math.max(1, ...lanes.map((r) => r + 1));
-
-  doc.font("body").fontSize(8).fillColor(FAINT).text("THE RUNWAY", MARGIN, doc.y, { characterSpacing: 0.6 });
-  doc.y += 12;
-
-  // Month and week-start header.
-  const headTop = doc.y;
-  weeks.forEach((w, i) => {
-    const x = left + (i / weeks.length) * plot;
-    if (w.monthLabel) {
-      doc.font("bold").fontSize(7.5).fillColor(MUTED).text(w.monthLabel.toUpperCase(), x + 1, headTop, { lineBreak: false });
-    }
-    doc.font("body").fontSize(6).fillColor(FAINT).text(String(w.start.getDate()), x + 1, headTop + 10, { lineBreak: false });
-  });
-
-  const rowsTop = headTop + 20;
-  const heights = {
-    meeting: 8 + pinLaneCount * 11,
-    deadline: 10 + flagLaneCount * 12,
-    task: laneCount * LANE + 8,
-  };
-  const tops = {
-    meeting: rowsTop,
-    deadline: rowsTop + heights.meeting,
-    task: rowsTop + heights.meeting + heights.deadline,
-  };
-  const bottom = tops.task + heights.task;
-
-  // Alternate months get a faint wash so the eye can tell where a bar sits.
-  let month = -1;
-  weeks.forEach((w, i) => {
-    if (w.monthLabel) month++;
-    if (month % 2 !== 0) {
-      const x = left + (i / weeks.length) * plot;
-      doc.rect(x, rowsTop, plot / weeks.length, bottom - rowsTop).fillColor("#faf9f7").fill();
-    }
-  });
-
-  // Week gridlines, heavier where a month starts.
-  weeks.forEach((w, i) => {
-    const x = left + (i / weeks.length) * plot;
-    doc
-      .moveTo(x, rowsTop)
-      .lineTo(x, bottom)
-      .lineWidth(w.monthLabel ? 0.6 : 0.3)
-      .strokeColor(RULE)
-      .stroke();
-  });
-  doc.moveTo(left, rowsTop).lineTo(right, rowsTop).lineWidth(0.5).strokeColor(RULE).stroke();
-
-  // Row labels and their separators.
-  (["meeting", "deadline", "task"] as const).forEach((row) => {
-    const count = row === "meeting" ? meetings.length : row === "deadline" ? deadlines.length : tasks.length;
-    doc
-      .font("bold")
-      .fontSize(7.5)
-      .fillColor(MUTED)
-      .text(`${ROW_LABEL[row]} ${count}`, MARGIN, tops[row] + heights[row] / 2 - 4, { width: labelWidth - 6, lineBreak: false });
-    const y = tops[row] + heights[row];
-    doc.moveTo(MARGIN, y).lineTo(right, y).lineWidth(0.3).strokeColor(RULE).stroke();
-  });
-
-  // Meetings: a diamond, named beside it.
-  pins.forEach((p, i) => {
-    const y = tops.meeting + 8 + pinLanes[i] * 11;
-    doc.save().translate(p.x, y).rotate(45).rect(-3, -3, 6, 6).fillColor(p.m.done ? FAINT : RUST).fill().restore();
-    doc.font("body").fontSize(6.5).fillColor(p.m.done ? FAINT : MUTED).text(p.label, p.lx, y - 3.2, { lineBreak: false });
-  });
-
-  // Deadlines: a stem the full height of the row, with a label flag stacked
-  // into whichever lane is free.
-  flags.forEach((f, i) => {
-    const top = tops.deadline + 4;
-    const foot = tops.deadline + heights.deadline - 3;
-    doc.moveTo(f.x, top).lineTo(f.x, foot).lineWidth(1).strokeColor(f.d.done ? RULE : INK).stroke();
-
-    const y = top + flagLanes[i] * 12;
-    doc.rect(f.bx, y, f.w, 10).fillColor(f.d.done ? RULE : INK).fill();
-    doc.font("bold").fontSize(6.5).fillColor(f.d.done ? MUTED : "#ffffff").text(f.label, f.bx + 4, y + 2.2, { lineBreak: false });
-  });
-
-  // Tasks: bars, stacked so none overlap. The title sits inside when it fits,
-  // otherwise beside the bar. A finished task is grey, not coloured.
-  bars.forEach((b, i) => {
-    const y = tops.task + 4 + lanes[i] * LANE;
-    const tone = b.t.done ? FAINT : course.colour;
-    doc.rect(b.x, y, b.w, BAR).fillColor(tone).fillOpacity(b.t.done ? 0.2 : 0.3).fill().fillOpacity(1);
-    doc.rect(b.x, y, 1.6, BAR).fillColor(tone).fill();
-    doc.font("body").fontSize(LABEL_PT).fillColor(b.t.done ? MUTED : INK).text(b.label, b.lx, y + 2.1, { lineBreak: false });
-  });
-
-  // Today: the line runs behind nothing, and its tag sits under the chart
-  // where it can't collide with the week numbers.
-  if (generatedAt >= timeline.from && generatedAt <= timeline.to) {
-    const x = at(generatedAt);
-    doc.moveTo(x, rowsTop).lineTo(x, bottom + 3).lineWidth(1).strokeColor(RUST).dash(2, { space: 2 }).stroke().undash();
-    doc.font("bold").fontSize(6).fillColor(RUST).text("TODAY", x - 20, bottom + 5, { width: 40, align: "center", lineBreak: false });
+  sectionHead(doc, width);
+  if (!plan || plan.entries.length === 0) {
+    doc.font("body").fontSize(9.5).fillColor(FAINT).text("Nothing planned yet.", MARGIN, doc.y);
+    doc.y += 24;
+    return;
   }
 
-  doc.y = bottom + 24;
+  const { entries, epics, meetings, today } = plan;
+  const range = ganttRange(entries, today);
+  const groups = ganttGroups(entries, epics, today);
+  const left = MARGIN + TITLE_COL;
+  const plot = width - TITLE_COL;
+  const perDay = plot / range.days;
+  const end = shiftDay(range.from, range.days - 1);
+  const x = (iso: string) => left + daysBetween(range.from, iso) * perDay;
+  const weeks = Array.from({ length: range.days / 7 }, (_, i) => shiftDay(range.from, i * 7));
+
+  // Rows first, measured, so a long title wraps and its row grows to fit.
+  const textW = TITLE_COL - 16;
+  const rows: GanttRowLayout[] = [];
+  for (const group of groups) {
+    if (group.epic || groups.length > 1) {
+      doc.font("bold").fontSize(TITLE_PT);
+      const lines = wrap(doc, group.epic ? `#${group.epic.number}  ${group.epic.title}` : "No epic", textW);
+      rows.push({ kind: "epic", group, lines, h: lines.length * TITLE_LINE + ROW_PAD * 2 });
+    }
+    const colour = group.epic ? epicColour(group.epic.number) : N500;
+    for (const entry of group.entries) {
+      doc.font(daysLate(entry, today) > 0 ? "bold" : "body").fontSize(TITLE_PT);
+      const lines = wrap(doc, entry.title, textW);
+      rows.push({ kind: "entry", entry, colour, lines, h: Math.max(lines.length * TITLE_LINE, BAR_H + 2) + ROW_PAD * 2 });
+    }
+  }
+
+  // The header: months, week-start days, then milestone tags and meeting diamonds.
+  doc.font("bold").fontSize(6.8);
+  const tags = MILESTONES.filter((m) => m.date >= range.from && m.date <= end).map((m) => {
+    const w = doc.widthOfString(m.label) + 8;
+    const lineX = x(m.date) + perDay;
+    const tx = Math.max(left, lineX - w);
+    return { m, w, lineX, tx };
+  });
+  const tagLanes = stackRows(tags.map((t) => ({ start: t.tx, end: t.tx + t.w + 3 })));
+  const tagLaneCount = tags.length ? Math.max(...tagLanes) + 1 : 0;
+  const shownMeetings = meetings.filter((m) => m.date >= range.from && m.date <= end);
+  const headH = 22 + tagLaneCount * 12 + (shownMeetings.length ? 11 : 0) + 3;
+
+  const drawHeader = (top: number) => {
+    const perWeek = perDay * 7;
+    const every = perWeek < 13 ? 2 : 1;
+    let lastMonth = -1;
+    weeks.forEach((week, i) => {
+      const d = parseLocalDate(week);
+      const wx = x(week);
+      if (d.getMonth() !== lastMonth) {
+        lastMonth = d.getMonth();
+        doc.font("bold").fontSize(7.5).fillColor(MUTED).text(SHORT_MONTHS[d.getMonth()].toUpperCase(), wx + 1.5, top, { lineBreak: false, characterSpacing: 0.5 });
+      }
+      if (i % every === 0) doc.font("body").fontSize(6.5).fillColor(FAINT).text(String(d.getDate()), wx + 1.5, top + 10, { lineBreak: false });
+    });
+    let y = top + 22;
+    tags.forEach((t, i) => {
+      const ty = y + tagLanes[i] * 12;
+      doc.roundedRect(t.tx, ty, t.w, 10, 2).fillColor(t.m.final ? N900 : RUST_500).fill();
+      doc.font("bold").fontSize(6.8).fillColor("#ffffff").text(t.m.label, t.tx + 4, ty + 2, { lineBreak: false });
+    });
+    y += tagLaneCount * 12;
+    for (const m of shownMeetings) {
+      doc.save().translate(x(m.date) + perDay / 2, y + 4.5).rotate(45).roundedRect(-2.6, -2.6, 5.2, 5.2, 0.8).fillColor(N500).fill().restore();
+    }
+    doc.moveTo(MARGIN, top + headH).lineTo(MARGIN + width, top + headH).lineWidth(0.6).strokeColor(N200).stroke();
+  };
+
+  // Lay the rows onto pages; an epic heading never ends a page on its own.
+  const pages: GanttRowLayout[][] = [];
+  let page: GanttRowLayout[] = [];
+  let y = doc.y + headH;
+  if (y + 60 > bottomLimit()) { doc.addPage(); sectionHead(doc, width, true); y = doc.y + headH; }
+  const firstTop = doc.y;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const keepWith = row.kind === "epic" && rows[i + 1] ? rows[i + 1].h : 0;
+    if (page.length && y + row.h + keepWith > bottomLimit()) {
+      pages.push(page);
+      page = [];
+      y = MARGIN + 20 + headH;
+      // Mid-epic: carry its heading over, so the colour still has a name.
+      const group = row.kind === "entry" ? groups.find((g) => g.entries.includes(row.entry)) : undefined;
+      const heading = group && rows.find((r) => r.kind === "epic" && r.group === group);
+      if (heading) {
+        const carried = { ...heading, lines: [...heading.lines.slice(0, -1), `${heading.lines[heading.lines.length - 1]} (cont.)`] };
+        page.push(carried);
+        y += carried.h;
+      }
+    }
+    page.push(row);
+    y += row.h;
+  }
+  pages.push(page);
+
+  pages.forEach((list, p) => {
+    if (p > 0) { doc.addPage(); sectionHead(doc, width, true); }
+    const headTop = p === 0 ? firstTop : doc.y;
+    const top = headTop + headH;
+    const bottom = top + list.reduce((n, r) => n + r.h, 0);
+
+    // Behind the bars: week lines, today's column, the milestone lines.
+    for (const week of weeks) doc.moveTo(x(week), headTop).lineTo(x(week), bottom).lineWidth(0.4).strokeColor(N100).stroke();
+    if (today >= range.from && today <= end) doc.rect(x(today), top, perDay, bottom - top).fillColor(RUST_100).fill();
+    for (const t of tags) doc.rect(t.lineX - 1.4, top, 1.4, bottom - top).fillColor(t.m.final ? N900 : RUST_500).fill();
+
+    drawHeader(headTop);
+
+    let ry = top;
+    for (const row of list) {
+      if (row.kind === "epic") {
+        doc.rect(MARGIN, ry, TITLE_COL, row.h).fillColor(N50).fill();
+        const e = row.group.epic;
+        row.lines.forEach((line, i) => {
+          doc.font("bold").fontSize(TITLE_PT).fillColor(INK).text(line, MARGIN + 8, ry + ROW_PAD + i * TITLE_LINE, { lineBreak: false });
+        });
+        if (e) {
+          const ex = x(e.span.start);
+          doc.roundedRect(ex, ry + row.h / 2 - 1.5, spanDays(e.span) * perDay, 3, 1.5).fillColor(epicColour(e.number)).fill();
+          const label = `${e.done}/${e.total} done${e.late ? `  ·  ${e.late} late` : ""}`;
+          spanLabel(doc, label, ex, spanDays(e.span) * perDay, ry + row.h / 2 - 3, left, MARGIN + width, e.late ? DANGER_INK : MUTED);
+        }
+      } else {
+        const { entry } = row;
+        const late = daysLate(entry, today) > 0;
+        const tone = late ? DANGER : row.colour;
+        const titleColour = entry.done ? FAINT : late ? DANGER_INK : INK;
+        row.lines.forEach((line, i) => {
+          const ly = ry + ROW_PAD + i * TITLE_LINE;
+          doc.font(late && !entry.done ? "bold" : "body").fontSize(TITLE_PT).fillColor(titleColour).text(line, MARGIN + 8, ly, { lineBreak: false });
+          if (entry.done && line) {
+            const mid = ly + doc.heightOfString(line, { lineBreak: false }) * 0.5 + 0.5;
+            doc.moveTo(MARGIN + 8, mid).lineTo(MARGIN + 8 + doc.widthOfString(line), mid).lineWidth(0.5).strokeColor(FAINT).stroke();
+          }
+        });
+
+        const bx = x(entry.start) + 0.5;
+        const bw = Math.max(spanDays(entry) * perDay - 1, 2);
+        const by = ry + row.h / 2 - BAR_H / 2;
+        doc.save();
+        if (entry.done) doc.opacity(0.45);
+        if (entry.taskId) {
+          doc.roundedRect(bx, by, bw, BAR_H, 2).fillColor(tone).fill();
+        } else {
+          doc.roundedRect(bx, by, bw, BAR_H, 2).lineWidth(1).dash(2, { space: 1.5 }).fillAndStroke(mix(tone, 0.16), tone).undash();
+        }
+        doc.restore();
+        const span = `${fmtPlanSpan(entry)}${late ? `  ·  ${daysLate(entry, today)}d late` : entry.done ? "  ·  done" : ""}`;
+        spanLabel(doc, span, bx, bw, by + 1.6, left, MARGIN + width, late ? DANGER_INK : entry.done ? FAINT : MUTED);
+      }
+      ry += row.h;
+      doc.moveTo(MARGIN, ry).lineTo(MARGIN + width, ry).lineWidth(0.3).strokeColor(N100).stroke();
+    }
+
+    // The title column's edge, as on screen.
+    doc.moveTo(left, headTop).lineTo(left, bottom).lineWidth(0.6).strokeColor(N200).stroke();
+    doc.y = bottom + 14;
+  });
+
+  doc.y += 10;
+}
+
+/** A bar's dates, beside it on whichever side has room - never over another row. */
+function spanLabel(doc: PDFKit.PDFDocument, text: string, bx: number, bw: number, y: number, min: number, max: number, colour: string) {
+  doc.font("body").fontSize(SPAN_PT).fillColor(colour);
+  const w = doc.widthOfString(text);
+  const after = bx + bw + 4;
+  const lx = after + w <= max ? after : bx - 4 - w >= min ? bx - 4 - w : null;
+  if (lx !== null) doc.text(text, lx, y, { lineBreak: false });
+}
+
+/** The chart's heading, with the key to its marks on the right. */
+function sectionHead(doc: PDFKit.PDFDocument, width: number, continued = false) {
+  const y = doc.y;
+  doc.font("body").fontSize(8).fillColor(FAINT).text(continued ? "THE PLAN (CONTINUED)" : "THE PLAN", MARGIN, y, { characterSpacing: 0.6, lineBreak: false });
+
+  const key: [string, (kx: number, ky: number) => void][] = [
+    ["Task", (kx, ky) => doc.roundedRect(kx, ky, 14, 7, 1.5).fillColor(epicColour(2)).fill()],
+    ["Draft", (kx, ky) => doc.roundedRect(kx, ky, 14, 7, 1.5).lineWidth(0.8).dash(2, { space: 1.5 }).fillAndStroke(mix(epicColour(2), 0.16), epicColour(2)).undash()],
+    ["Done", (kx, ky) => { doc.save().opacity(0.45).roundedRect(kx, ky, 14, 7, 1.5).fillColor(epicColour(2)).fill().restore(); }],
+    ["Late", (kx, ky) => doc.roundedRect(kx, ky, 14, 7, 1.5).fillColor(DANGER).fill()],
+    ["Meeting", (kx, ky) => { doc.save().translate(kx + 4, ky + 3.5).rotate(45).rect(-2.6, -2.6, 5.2, 5.2).fillColor(N500).fill().restore(); }],
+    ["Today", (kx, ky) => doc.rect(kx, ky - 1, 7, 9).fillColor(RUST_100).fill()],
+  ];
+  doc.font("body").fontSize(7);
+  const items = key.map(([label, draw]) => ({ label, draw, w: (label === "Meeting" ? 8 : label === "Today" ? 7 : 14) + 4 + doc.widthOfString(label) }));
+  const total = items.reduce((n, it) => n + it.w, 0) + (items.length - 1) * 12;
+  let kx = MARGIN + width - total;
+  for (const it of items) {
+    it.draw(kx, y + 1);
+    const sw = it.label === "Meeting" ? 8 : it.label === "Today" ? 7 : 14;
+    doc.font("body").fontSize(7).fillColor(MUTED).text(it.label, kx + sw + 4, y, { lineBreak: false });
+    kx += it.w + 12;
+  }
+  doc.y = y + 18;
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const fmtShort = (d: Date) => `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`;
 
 /* ── Week by week ────────────────────────────────────────────────────────── */
 
