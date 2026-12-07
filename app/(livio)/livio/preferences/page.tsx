@@ -6,6 +6,8 @@ import { Card, Eyebrow } from "@/components/ui";
 import { ThemePanel } from "@/components/ThemePanel";
 import { GooglePanel } from "@/components/GooglePanel";
 import { NotionPanel } from "@/components/livio/NotionPanel";
+import { FplPanel } from "@/components/livio/fpl/FplPanel";
+import { getFplEntryId } from "@/lib/fpl";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Preferences" };
@@ -22,16 +24,17 @@ const GOOGLE_MESSAGES: Record<string, { tone: "ok" | "bad"; text: string }> = {
 
 /**
  * Livio's preferences. Appearance and Google are Studio's own settings - the
- * same rows, shared by both apps - and Notion is Livio's. Spotify and GitHub
+ * same rows, shared by both apps - and Notion and FPL are Livio's. Spotify and GitHub
  * stay in Studio, where they're used.
  */
 export default async function PreferencesPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const { google } = await searchParams;
-  const [prefs, auth, notion, linked] = await Promise.all([
+  const [prefs, auth, notion, linked, fplEntryId] = await Promise.all([
     getPreferences(),
     db.googleAuth.findUnique({ where: { id: "singleton" } }),
     db.notionAuth.findUnique({ where: { id: "singleton" }, select: { title: true } }),
     db.task.count({ where: { calendarEventId: { not: null } } }),
+    getFplEntryId(),
   ]);
   const calendars = auth ? await listCalendars() : [];
   const message = google ? GOOGLE_MESSAGES[google] : undefined;
@@ -71,6 +74,8 @@ export default async function PreferencesPage({ searchParams }: { searchParams: 
       />
 
       <NotionPanel connected={!!notion} title={notion?.title ?? null} />
+
+      <FplPanel entryId={fplEntryId} />
     </div>
   );
 }
