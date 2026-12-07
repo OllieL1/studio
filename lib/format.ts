@@ -7,7 +7,7 @@ import { fmtDuration } from "./dates";
  * Components, so a formatter can't be passed as a function prop across that
  * boundary. Pages pass one of these keys instead and the chart resolves it.
  */
-export type FormatKey = "duration" | "percent" | "count";
+export type FormatKey = "duration" | "percent" | "count" | "price";
 
 export function formatValue(key: FormatKey, v: number): string {
   switch (key) {
@@ -15,6 +15,9 @@ export function formatValue(key: FormatKey, v: number): string {
       return fmtDuration(v);
     case "percent":
       return `${Math.round(v)}%`;
+    case "price":
+      // FPL prices, in tenths of a million.
+      return `£${(v / 10).toFixed(1)}m`;
     case "count":
     default:
       return String(Math.round(v));

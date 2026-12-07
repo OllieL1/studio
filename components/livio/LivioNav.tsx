@@ -16,6 +16,7 @@ const LINKS: { href: string; label: string }[] = [
   { href: `${LIVIO_BASE}/reading`, label: "Reading" },
   { href: `${LIVIO_BASE}/cv`, label: "CV" },
   { href: `${LIVIO_BASE}/sovrano`, label: "Sovrano" },
+  { href: `${LIVIO_BASE}/fpl`, label: "FPL" },
 ];
 
 /** Studio's nav, pared down: no courses or repos, and only Sovrano's work timer. */

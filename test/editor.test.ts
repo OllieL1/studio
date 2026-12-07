@@ -125,6 +125,26 @@ test("Enter on an empty item leaves the list", () => {
   assert.equal((r as { text: string }).text, "- one\n");
 });
 
+test("Enter on an empty nested item steps back a level at a time, then leaves", () => {
+  for (const item of ["- ", "2. ", "- [ ] "]) {
+    let text = `- one\n    ${item}`;
+    let caret = text.length;
+    for (const indent of ["  ", ""]) {
+      assert.deepEqual(listContinuation(text, caret), { outdent: true });
+      const r = indentLines(text, caret, caret, true);
+      assert.equal(r.text, `- one\n${indent}${item}`);
+      assert.equal(r.start, r.text.length);
+      [text, caret] = [r.text, r.start];
+    }
+    assert.deepEqual(listContinuation(text, caret), { exit: true, text: "- one\n" });
+  }
+});
+
+test("Enter before an item's text adds an item rather than leaving the list", () => {
+  assert.deepEqual(listContinuation("- one", 2), { insert: "\n- " });
+  assert.deepEqual(listContinuation("- one\n  - two", 10), { insert: "\n  - " });
+});
+
 test("Enter continues a checklist as a checklist", () => {
   const text = "- [ ] one";
   assert.deepEqual(listContinuation(text, text.length), { insert: "\n- [ ] " });

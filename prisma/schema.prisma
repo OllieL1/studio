@@ -914,3 +914,33 @@ model SovranoTimer {
   pausedAt  DateTime?
   pausedMs  Int       @default(0)
 }
+
+/// Livio's Fantasy Premier League team. Only the public entry ID - FPL's
+/// login-only endpoints aren't used, so there's no password or cookie here.
+model FplEntry {
+  id      String @id @default("singleton")
+  entryId Int
+}
+
+/// The last answer the FPL API gave for a path, trimmed to the fields Livio
+/// reads. Lets the FPL tab open instantly and still show something offline.
+model FplCache {
+  key       String   @id
+  body      String
+  fetchedAt DateTime
+}
+
+/// A "what if" change in the FPL planner, from gameweek `gw` on: a transfer
+/// (sell `outId`, buy `inId`), a swap of two players' places, or the captain /
+/// vice armband for `inId`. Changes whose deadline has passed are cleared on load.
+model FplPlanMove {
+  id        String   @id @default(cuid())
+  gw        Int
+  /// "transfer" | "swap" | "captain" | "vice"
+  kind      String   @default("transfer")
+  outId     Int
+  inId      Int
+  createdAt DateTime @default(now())
+
+  @@index([gw])
+}

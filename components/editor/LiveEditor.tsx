@@ -525,6 +525,12 @@ export function LiveEditor({
         write(el, b.id, el.value.slice(0, caret) + cont.insert + el.value.slice(caret), caret + cont.insert.length);
         return;
       }
+      if (cont && "outdent" in cont) {
+        e.preventDefault();
+        const shifted = indentLines(el.value, caret, caret, true);
+        write(el, b.id, shifted.text, shifted.start);
+        return;
+      }
       if (cont && "exit" in cont) {
         e.preventDefault();
         // Only the trailing empty item goes, which never held a mention of
