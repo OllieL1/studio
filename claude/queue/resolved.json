@@ -318,5 +318,13 @@
     "status": "done",
     "note": "Tasks from the project plan now appear in the weekly planner, in the strip at the top of each day beside due coursework, with their epic number. A task shows on every day it runs and is marked Due on the last. They're in the calendar view and the PDF too. Leaving one off the plan takes it off all its days. Finished tasks, drafts you haven't made into tasks yet, and project tasks that aren't on the project plan don't appear.",
     "at": "2026-12-04T14:14:35.758Z"
+  },
+  {
+    "id": "cmx947qqu001e152oxkldjpt9",
+    "number": 41,
+    "title": "when we are in a bulleted list, and we are nested in a bit if we click enter once it creates a new bullet at the same indent.",
+    "status": "done",
+    "note": "Pressing Enter on a blank nested bullet now moves it back one level, the same as Shift+Tab. At the root level it takes you to a new block, and Ctrl+Enter still does that from any level. Numbered lists and checklists work the same way; before, Enter on a blank checklist item just kept adding more. Pressing Enter with the cursor right before a bullet's text now adds a blank bullet above it instead of removing its bullet point.",
+    "at": "2026-12-04T15:08:12.067Z"
   }
 ]
