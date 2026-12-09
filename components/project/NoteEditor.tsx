@@ -141,25 +141,6 @@ export function NoteEditor({
     </span>
   );
 
-  const modeToggle = (
-    <div className="flex h-8 items-center gap-0.5 rounded-md border border-n-200 bg-n-0 p-0.5" role="group" aria-label="Editing mode">
-      {([["Live", false], ["Markdown", true]] as const).map(([label, mode]) => (
-        <button
-          key={label}
-          onClick={() => setRaw(mode)}
-          aria-pressed={raw === mode}
-          title={`${label} (${MODE_SHORTCUT})`}
-          className={clsx(
-            "flex h-full items-center rounded-[5px] px-2 text-[11px] font-semibold transition-colors duration-[120ms]",
-            raw === mode ? "bg-rust-500 text-white" : "text-n-500 hover:bg-n-50 hover:text-n-800",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-
   /* Controls come in bordered groups like the mode toggle: how you see the
      note (focus, contrast), what you can take away (PDF, MD), and delete on
      its own. */
@@ -167,6 +148,30 @@ export function NoteEditor({
   const segment = "flex h-full items-center justify-center rounded-[5px] text-[11px] font-semibold transition-colors duration-[120ms]";
   const idle = "text-n-500 hover:bg-n-50 hover:text-n-800";
   const on = "bg-rust-500 text-white";
+
+  /* Live/Markdown is a choice of one, not an on/off switch, so the chosen
+     side is a quiet raised tab rather than the rust fill the toggles use -
+     the header then has one strong colour, for what's switched on. */
+  const modeToggle = (
+    <div className={group} role="group" aria-label="Editing mode">
+      {([["Live", false], ["Markdown", true]] as const).map(([label, mode]) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => setRaw(mode)}
+          aria-pressed={raw === mode}
+          title={`${label} (${MODE_SHORTCUT})`}
+          className={clsx(
+            segment,
+            "px-2",
+            raw === mode ? "bg-n-100 text-n-900 shadow-[0_1px_0_var(--color-n-200)]" : idle,
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   const viewGroup = (
     <div className={group} role="group" aria-label="View">
@@ -178,17 +183,13 @@ export function NoteEditor({
         title={`${minimal ? "Leave focus mode" : "Focus mode"} (⌘.)`}
         className={clsx(segment, "w-7", minimal ? on : idle)}
       >
-        {minimal ? (
-          // Corners pointing in: back to the page.
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M5 1.8V5H1.8M9 1.8V5h3.2M5 12.2V9H1.8M9 12.2V9h3.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        ) : (
-          // Corners pointing out: the note, full screen.
-          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M1.8 5V1.8H5M12.2 5V1.8H9M1.8 9v3.2H5M12.2 9v3.2H9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        )}
+        {/* A lotus: three petals over a line of water. The same in focus
+            mode - the rust fill says it's on. */}
+        <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden>
+          <path d="M7 1.8c1.9 1.8 1.9 5.6 0 8.2-1.9-2.6-1.9-6.4 0-8.2Z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+          <path d="M7 10c-2.8 0-5.1-1.9-5.6-4.8 2.5 0 4.6 1.7 5.6 4.8Zm0 0c2.8 0 5.1-1.9 5.6-4.8-2.5 0-4.6 1.7-5.6 4.8Z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+          <path d="M2.8 12.2h8.4" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+        </svg>
       </button>
       <button
         type="button"
