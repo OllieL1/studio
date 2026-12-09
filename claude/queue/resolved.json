@@ -350,5 +350,13 @@
     "status": "done",
     "note": "⌥M now keeps your place. Before, switching between Live and Markdown rebuilt the editor and dropped you wherever the new layout put you, usually the top. Now, if you're typing, the caret moves to the same spot in the other mode and its line stays where it was on screen. Going back to Live reopens the block the caret is in, instead of leaving nothing open. If you're just reading, the block across the middle of the screen stays put. Blocks you didn't change keep their rendered look straight away on the way back to Live, so the note no longer flashes empty while it re-renders. It works in lecture, project and task notes, and in focus mode. I checked it in a real browser: the caret line stayed at the same height on screen both ways, and the middle block didn't move a pixel. Caveat: clicking the Live/Markdown buttons (rather than ⌥M) takes focus off the text first, so a click keeps your scroll position but not the caret.",
     "at": "2026-12-09T16:36:31.154Z"
+  },
+  {
+    "id": "cmxgjvp9c00hx15kkhozolsmf",
+    "number": 45,
+    "title": "can we allow lettered lists i.e.",
+    "status": "done",
+    "note": "Lettered lists work like numbered ones. Type \"a. \" and write; Enter gives \"b. \", then \"c. \" and so on. A checkbox carries on, and Enter on an empty item steps out a level, then out of the list. They nest by the same rules as numbers: Tab under \"a. text\" goes to the text (three spaces), Shift-Tab comes back out in one step, and bullets under a lettered item count i, ii, iii. They render as a., b., c. in the note and in the PDF, and a list started at \"c.\" counts from c. The [ menu has \"Alphabetical list\" (also found by typing abc, letter or alpha).\n\nCaveats: lowercase only, so \"I. Introduction\" or \"A. Smith said\" stay as text. In Markdown mode, a lettered list can only start straight after a line of text if it starts at \"a.\" (like \"1.\"); otherwise it needs a blank line before it. Lists stop at \"z.\" rather than going on to \"aa.\".",
+    "at": "2026-12-09T20:04:46.594Z"
   }
 ]

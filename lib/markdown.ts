@@ -1,4 +1,4 @@
-import { Marked } from "marked";
+import { Marked, type Token } from "marked";
 import hljs from "highlight.js";
 import DOMPurify from "isomorphic-dompurify";
 import katex from "katex";
@@ -123,6 +123,55 @@ const callout = {
 };
 
 /**
+ * `a.` / `b.` lists (#45). Markdown only numbers lists, so a lettered one is
+ * read as the numbered list it would be with 1, 2, 3 in place of a, b, c and
+ * drawn with letters. Being a real list, it nests like a numbered one: bullets
+ * under it count i, ii, iii, and Tab steps to its text (lib/listIndent.ts).
+ *
+ * Lowercase only, so "I. Introduction" and "A. Smith said" stay as text. Like
+ * "1.", only "a." can start a list straight after a line of text; "c." has to
+ * follow a blank line (or be nested in a list), so prose that happens to wrap
+ * onto "e. coli" isn't turned into a list.
+ */
+const LETTERED = /^( {0,3})([a-z])([.)])([ \t]+|$)/;
+
+const letteredList = {
+  name: "letteredList",
+  level: "block" as const,
+  start(src: string) {
+    return /(?:^|\n) {0,3}a[.)](?:[ \t]|$)/m.exec(src)?.index ?? -1;
+  },
+  tokenizer(this: { lexer: { blockTokens: (src: string, tokens: unknown[]) => Token[]; state: { top: boolean } } }, src: string) {
+    const first = LETTERED.exec(src);
+    if (!first) return undefined;
+    const indent = first[1].length;
+    const lines = src.split("\n");
+    const converted: string[] = [];
+    let end = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const item = LETTERED.exec(line);
+      const lead = /^[ \t]*/.exec(line)![0].replace(/\t/g, "    ").length;
+      if (item && item[1].length === indent && item[3] === first[3]) {
+        converted.push(`${item[1]}${item[2].charCodeAt(0) - 96}${item[3]}${line.slice(item[0].length - item[4].length)}`);
+      } else if (i > 0 && (!line.trim() || lead > indent)) {
+        converted.push(line);
+      } else break;
+      if (line.trim()) end = i + 1;
+    }
+    const raw = lines.slice(0, end).join("\n") + (end < lines.length ? "\n" : "");
+    const top = this.lexer.state.top;
+    const tokens = this.lexer.blockTokens(converted.slice(0, end).join("\n"), []);
+    this.lexer.state.top = top;
+    if (tokens.length !== 1 || tokens[0].type !== "list") return undefined;
+    return { type: "letteredList", raw, tokens };
+  },
+  renderer(this: { parser: { parse: (tokens: Token[]) => string } }, token: { tokens?: Token[] }) {
+    return this.parser.parse(token.tokens ?? []).replace(/^<ol/, '<ol class="md-alpha"');
+  },
+};
+
+/**
  * `@r[key|Label]` and friends - a chip that links to the thing it names.
  * The label travels inside the token, so this stays a pure render.
  */
@@ -159,7 +208,7 @@ const mention = {
   },
 };
 
-marked.use({ extensions: [mathBlock, mathInline, columns, callout, mention] });
+marked.use({ extensions: [mathBlock, mathInline, columns, callout, letteredList, mention] });
 
 // Syntax highlighting + heading ids/anchors for the table of contents.
 marked.use({

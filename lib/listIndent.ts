@@ -11,7 +11,9 @@
  */
 
 /** A list item: its leading space, its marker, and the gap after the marker. */
-const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+)/;
+const ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)]|[a-z][.)])([ \t]+)/;
+/** Numbered or lettered (#45): both nest the same way. */
+const ordered = (marker: string) => !/^[-*+]$/.test(marker);
 const FENCE = /^\s*(```|~~~)/;
 
 const width = (lead: string) => lead.replace(/\t/g, "    ").length;
@@ -32,7 +34,7 @@ type Open = {
  * everything outside lists, are left exactly as they are.
  */
 export function nestUnderNumbers(md: string): string {
-  if (!/^[ \t]*\d{1,9}[.)][ \t]/m.test(md)) return md;
+  if (!/^[ \t]*(?:\d{1,9}|[a-z])[.)][ \t]/m.test(md)) return md;
   const lines = md.split("\n");
   const open: Open[] = [];
   let fence = false;
@@ -94,7 +96,7 @@ export function nestUnderNumbers(md: string): string {
       from: indent,
       to,
       content: to + marker.length + Math.min(width(item[3]), 4),
-      ordered: /\d/.test(marker),
+      ordered: ordered(marker),
     });
   }
   return changed ? lines.join("\n") : md;
@@ -120,7 +122,7 @@ export function indentStep(text: string, lineStart: number): number {
     }
     const at = width(m[1]);
     if (at > indent) continue;
-    if (!/\d/.test(m[2])) break;
+    if (!ordered(m[2])) break;
     const content = at + m[2].length + Math.min(width(m[3]), 4);
     return content > indent ? content - indent : 2;
   }
@@ -146,7 +148,7 @@ export function outdentStep(text: string, lineStart: number): number {
     const at = width(m[1]);
     if (at >= indent) continue;
     // Under a numbered item, step back out to its level in one go.
-    if (/\d/.test(m[2])) return indent - at;
+    if (ordered(m[2])) return indent - at;
     break;
   }
   return Math.min(2, indent);

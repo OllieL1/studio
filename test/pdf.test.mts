@@ -490,6 +490,12 @@ test("list markers: bullets under a number count in roman numerals", async () =>
   assert.deepEqual([0, 1].map((d) => listMarker(plain, d, null)), ["•", "◦"], "bullets under bullets are unchanged");
 });
 
+// #45: a lettered item prints its letter.
+test("list markers: a letter prints as itself", async () => {
+  const levels: { ordered: boolean; bullets: number }[] = [];
+  assert.deepEqual(([[0, "a"], [1, null], [0, "b"]] as const).map(([d, n]) => listMarker(levels, d, n)), ["a.", "i.", "b."]);
+});
+
 const squash = (s: string) => s.replace(/\s+/g, "");
 
 test("code: wrapping keeps a short line whole and trims what trails it", async () => {

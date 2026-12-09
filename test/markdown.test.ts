@@ -101,3 +101,20 @@ for (const [name, fn] of tests) {
 }
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 process.exit(failed > 0 ? 1 : 0);
+
+// #45: a., b., c. are a numbered list drawn with letters.
+test("lettered lists render as lettered ordered lists", () => {
+  const html = renderMarkdown("a. one\nb. two");
+  assert.match(html, /<ol class="md-alpha">\s*<li>one<\/li>\s*<li>two<\/li>/);
+  assert.match(renderMarkdown("c. three\nd. four"), /<ol class="md-alpha" start="3">/, "starting at c counts from c");
+  assert.match(renderMarkdown("Intro\na. first\nb. second"), /<p>Intro<\/p>\s*<ol class="md-alpha">/, "a. can start a list right after text");
+  assert.doesNotMatch(renderMarkdown("Intro\nc. no\nd. list"), /<ol/, "other letters can't interrupt a paragraph");
+  assert.doesNotMatch(renderMarkdown("I. Intro\nA. Smith"), /<ol/, "capitals stay text");
+});
+
+test("lettered lists nest like numbered ones", () => {
+  assert.match(renderMarkdown("1. num\n   a. x\n   b. y\n2. two"), /<li>num<ol class="md-alpha">\s*<li>x<\/li>\s*<li>y<\/li>\s*<\/ol>\s*<\/li>\s*<li>two/);
+  assert.match(renderMarkdown("a. one\n  - sub"), /<li>one<ul>\s*<li>sub<\/li>/, "a two-space bullet nests under a. (#43)");
+  assert.match(renderMarkdown("a. one\n   a. inner\nb. two"), /<li>one<ol class="md-alpha">\s*<li>inner<\/li>\s*<\/ol>\s*<\/li>\s*<li>two/);
+  assert.equal(nestUnderNumbers("a. x\n  - y"), "a. x\n   - y");
+});

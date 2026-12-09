@@ -119,6 +119,30 @@ test("Enter increments a numbered list", () => {
   assert.deepEqual(r, { insert: "\n3. " });
 });
 
+// #45: lettered lists behave exactly like numbered ones.
+test("Enter continues a lettered list with the next letter", () => {
+  assert.deepEqual(listContinuation("a. one", 6), { insert: "\nb. " });
+  assert.deepEqual(listContinuation("  h) eight", 10), { insert: "\n  i) " });
+  assert.deepEqual(listContinuation("a. [x] done", 11), { insert: "\nb. [ ] " }, "a checkbox carries on unticked");
+  assert.deepEqual(listContinuation("z. last", 7), { insert: "\nz. " }, "z doesn't run on to aa");
+  assert.ok("exit" in (listContinuation("a. one\nb. ", 10) ?? {}), "an empty item leaves the list");
+  assert.ok("outdent" in (listContinuation("1. one\n   a. ", 14) ?? {}), "a nested empty item steps out");
+  assert.equal(classify("a. one\nb. two"), "list");
+});
+
+test("Tab under a lettered item nests to its text, like a number", () => {
+  const r = indentLines("a. one\n- two", 7, 7);
+  assert.equal(r.text, "a. one\n   - two");
+  assert.equal(indentLines(r.text, 10, 10, true).text, "a. one\n- two", "Shift-Tab steps back out in one go");
+});
+
+test("the [ menu has an alphabetical list", () => {
+  const item = filterInserts("alpha")[0];
+  assert.equal(item.key, "letter");
+  assert.equal(item.snippet, "a. |");
+  assert.equal(filterInserts("letter")[0].key, "letter");
+});
+
 test("Enter on an empty item leaves the list", () => {
   const text = "- one\n- ";
   const r = listContinuation(text, text.length);

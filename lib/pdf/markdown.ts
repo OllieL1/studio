@@ -32,7 +32,8 @@ type Inline = { text: string; font: "body" | "bold" | "italic" | "mono" | "maths
 
 const HEADING_SCALE = [1.7, 1.42, 1.2, 1.06, 1, 1];
 
-const LIST_ITEM = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(.*)$/;
+/** A bullet, a number, or a letter (#45) - a letter prints as itself, "b.". */
+const LIST_ITEM = /^(\s*)(?:([-*+])|(\d+|[a-z])[.)])\s+(.*)$/;
 /** A bullet for each of the first four levels, so the depth reads at a glance; deeper levels cycle. */
 const BULLETS = ["•", "◦", "▪", "–"];
 /** A GFM task item's box: "[ ] text" / "[x] text", the text after the list marker. */

@@ -22,7 +22,7 @@ export type Block = {
 
 export const FENCE = /^\s*(```|~~~)/;
 export const HEADING = /^\s{0,3}#{1,6}\s/;
-const LIST = /^\s*([-*+]|\d+[.)])\s/;
+const LIST = /^\s*([-*+]|\d+[.)]|[a-z][.)])\s/;
 const QUOTE = /^\s*>/;
 export const RULE = /^\s*([-*_])\s*(\1\s*){2,}$/;
 const TABLE_ROW = /\|/;
@@ -198,7 +198,7 @@ export function listContinuation(
 ): { insert: string } | { outdent: true } | { exit: true; text: string } | null {
   const before = text.slice(0, caret);
   const line = before.slice(before.lastIndexOf("\n") + 1);
-  const m = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line);
+  const m = /^(\s*)([-*+]|\d+[.)]|[a-z][.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line);
   if (!m) return null;
 
   const [, indent, marker, space, task, rest] = m;
@@ -211,8 +211,19 @@ export function listContinuation(
     return { exit: true, text: text.slice(0, caret - line.length) + text.slice(lineEnd) };
   }
 
-  const next = /^\d/.test(marker) ? `${parseInt(marker, 10) + 1}${marker.slice(-1)}` : marker;
+  const next = nextMarker(marker);
   return { insert: `\n${indent}${next}${space}${task ? "[ ] " : ""}` };
+}
+
+/**
+ * The marker after this one: "2." after "1.", "b." after "a." (#45), the same
+ * bullet after a bullet. Letters stop at "z." rather than inventing "aa.".
+ */
+export function nextMarker(marker: string): string {
+  const close = marker.slice(-1);
+  if (/^\d/.test(marker)) return `${parseInt(marker, 10) + 1}${close}`;
+  if (/^[a-z][.)]$/.test(marker)) return `${marker[0] < "z" ? String.fromCharCode(marker.charCodeAt(0) + 1) : "z"}${close}`;
+  return marker;
 }
 
 /**
@@ -305,7 +316,7 @@ export function sourceOffset(md: string, visibleTarget: number): number {
   while (i < md.length) {
     if (atLineStart()) {
       const rest = md.slice(i);
-      const skip = /^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|>\s?))/.exec(rest);
+      const skip = /^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|(?:\d+|[a-z])[.)]\s+|>\s?))/.exec(rest);
       if (skip) {
         i += skip[1].length;
         continue;
@@ -406,6 +417,7 @@ export const INSERTS: Insert[] = [
   { block: true as const, key: "h3", label: "Heading 3", hint: "Smallest · ######", terms: ["h3", "3", "sub", "minor"], snippet: "###### |" },
   { block: true as const, key: "bullet", label: "Bullet list", hint: "- item", terms: ["ul", "list", "point"], snippet: "- |" },
   { block: true as const, key: "number", label: "Numbered list", hint: "1. item", terms: ["ol", "ordered", "step"], snippet: "1. |" },
+  { block: true as const, key: "letter", label: "Alphabetical list", hint: "a. item", terms: ["abc", "letter", "lettered", "alpha"], snippet: "a. |" },
   { block: true as const, key: "todo", label: "Checklist", hint: "- [ ] task", terms: ["task", "check", "todo"], snippet: "- [ ] |" },
   { block: true as const, key: "quote", label: "Quote", hint: "> quoted", terms: ["blockquote", "cite"], snippet: "> |" },
   { block: true as const, key: "code", label: "Code block", hint: "Fenced, with syntax", terms: ["fence", "pre", "snippet"], snippet: "```\n|\n```" },

@@ -31,7 +31,7 @@ const INLINE = new RegExp(
 );
 
 /** Quote arrows, then a callout's `[!note]`, then a bullet and its tick box. */
-const LINE_PREFIX = /^(\s*(?:>\s?)*)(\[!\w+\])?(\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s)?)?/;
+const LINE_PREFIX = /^(\s*(?:>\s?)*)(\[!\w+\])?(\s*(?:[-*+]|\d+[.)]|[a-z][.)])\s+(?:\[[ xX]\]\s)?)?/;
 
 function inlinePieces(text: string, isTableRow: boolean): SyntaxPiece[] {
   const pieces: SyntaxPiece[] = [];
