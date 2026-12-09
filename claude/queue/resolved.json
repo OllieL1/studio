@@ -326,5 +326,37 @@
     "status": "done",
     "note": "Pressing Enter on a blank nested bullet now moves it back one level, the same as Shift+Tab. At the root level it takes you to a new block, and Ctrl+Enter still does that from any level. Numbered lists and checklists work the same way; before, Enter on a blank checklist item just kept adding more. Pressing Enter with the cursor right before a bullet's text now adds a blank bullet above it instead of removing its bullet point.",
     "at": "2026-12-04T15:08:12.067Z"
+  },
+  {
+    "id": "cmxbxdbd500fc15aorbezthfo",
+    "number": 42,
+    "title": "ensure when we do ctrl . to switch to focus mode that we retain where the cursor was so that the viewport in focus mode can be put with the cursor in focus",
+    "status": "done",
+    "note": "⌘. (Ctrl+.) now keeps your place. Before, the focus layer always opened scrolled to the top, so the line you were typing on was somewhere below the fold. Now, if you're typing, the caret's line lands where it was on screen (nudged in from the very top or bottom, or a third of the way down if it was off screen), and the block keeps focus so you can carry on typing. If you're just reading, the block in the middle of the screen stays put. It works both ways, so ⌘. twice brings you back where you started, and Escape out of focus mode does the same. Project and Nexus notes have the same ⌘. focus mode and get the same fix. Caveat: I couldn't drive a browser from here to watch it, so this is checked by typecheck and tests, not by eye. If the caret still lands off screen, tell me which page and whether the PDF was open beside the note.",
+    "at": "2026-12-09T13:26:56.307Z"
+  },
+  {
+    "id": "cmxg5osrq00f515n43sntt9yv",
+    "number": 43,
+    "title": "can we ensure that we correctly style a nested bullet of a numbered list i.e.",
+    "status": "done",
+    "note": "A bullet indented under a numbered item now nests inside it and counts i, ii, iii, both in the note and in the PDF. Bullets under those go back to ordinary bullets, and bullet lists that aren't under a number are unchanged.\n\nWhat was wrong: Tab indents by two spaces, but markdown only nests a line under \"1. \" once it reaches the item's text, which is three spaces in (four under \"10. \"). So a bullet tabbed under a number was drawn as a separate list after it, not inside it. Two fixes: notes are re-indented on the way to the screen, so ones you've already written come out right without being edited; and Tab under a numbered item now indents straight to its text (Shift-Tab comes back out in one step), so new notes are saved as standard markdown. In the PDF the count restarts under each number (1. i, ii, then 2. i). Caveat: I checked the PDF by rendering a sample and looking at it, but couldn't open the editor in a browser from here, so the on-screen i, ii, iii is checked by tests, not by eye.",
+    "at": "2026-12-09T13:30:08.430Z"
+  },
+  {
+    "id": "cmxg9x7ao008715j88fq4ijko",
+    "number": 44,
+    "title": "same as with the focus mode enhacncement, we just did, can we ensure that ALT + M holds the cursor and viewport in the same place i.e.",
+    "status": "done",
+    "note": "⌥M now keeps your place. Before, switching between Live and Markdown rebuilt the editor and dropped you wherever the new layout put you, usually the top. Now, if you're typing, the caret moves to the same spot in the other mode and its line stays where it was on screen. Going back to Live reopens the block the caret is in, instead of leaving nothing open. If you're just reading, the block across the middle of the screen stays put. Blocks you didn't change keep their rendered look straight away on the way back to Live, so the note no longer flashes empty while it re-renders. It works in lecture, project and task notes, and in focus mode. I checked it in a real browser: the caret line stayed at the same height on screen both ways, and the middle block didn't move a pixel. Caveat: clicking the Live/Markdown buttons (rather than ⌥M) takes focus off the text first, so a click keeps your scroll position but not the caret.",
+    "at": "2026-12-09T16:36:31.154Z"
+  },
+  {
+    "id": "cmxgjvp9c00hx15kkhozolsmf",
+    "number": 45,
+    "title": "can we allow lettered lists i.e.",
+    "status": "done",
+    "note": "Lettered lists work like numbered ones. Type \"a. \" and write; Enter gives \"b. \", then \"c. \" and so on. A checkbox carries on, and Enter on an empty item steps out a level, then out of the list. They nest by the same rules as numbers: Tab under \"a. text\" goes to the text (three spaces), Shift-Tab comes back out in one step, and bullets under a lettered item count i, ii, iii. They render as a., b., c. in the note and in the PDF, and a list started at \"c.\" counts from c. The [ menu has \"Alphabetical list\" (also found by typing abc, letter or alpha).\n\nCaveats: lowercase only, so \"I. Introduction\" or \"A. Smith said\" stay as text. In Markdown mode, a lettered list can only start straight after a line of text if it starts at \"a.\" (like \"1.\"); otherwise it needs a blank line before it. Lists stop at \"z.\" rather than going on to \"aa.\".",
+    "at": "2026-12-09T20:04:46.594Z"
   }
 ]

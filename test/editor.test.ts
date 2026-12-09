@@ -1,12 +1,13 @@
 /** The live editor's block model: splitting, joining, typing helpers, inserts. */
 import assert from "node:assert/strict";
 import {
-  applyInsert, autoArrow, caretLine, classify, filterInserts, indentLines, INSERTS,
+  applyInsert, autoArrow, blockAt, blockStart, caretLine, classify, filterInserts, indentLines, INSERTS,
   joinBlocks, listContinuation, quoteContinuation, parseCallout, parseColumns, serializeCallout,
   serializeColumns, sourceOffset, splitBlocks,
 } from "../lib/editor/blocks";
 import { fitTextarea } from "../lib/editor/fitTextarea";
 import { highlightMarkdown } from "../lib/editor/highlightMarkdown";
+import { landingY } from "../lib/editor/keepInView";
 
 const tests: [string, () => void][] = [];
 const test = (n: string, f: () => void) => tests.push([n, f]);
@@ -116,6 +117,30 @@ test("Enter increments a numbered list", () => {
   const text = "1. one\n2. two";
   const r = listContinuation(text, text.length);
   assert.deepEqual(r, { insert: "\n3. " });
+});
+
+// #45: lettered lists behave exactly like numbered ones.
+test("Enter continues a lettered list with the next letter", () => {
+  assert.deepEqual(listContinuation("a. one", 6), { insert: "\nb. " });
+  assert.deepEqual(listContinuation("  h) eight", 10), { insert: "\n  i) " });
+  assert.deepEqual(listContinuation("a. [x] done", 11), { insert: "\nb. [ ] " }, "a checkbox carries on unticked");
+  assert.deepEqual(listContinuation("z. last", 7), { insert: "\nz. " }, "z doesn't run on to aa");
+  assert.ok("exit" in (listContinuation("a. one\nb. ", 10) ?? {}), "an empty item leaves the list");
+  assert.ok("outdent" in (listContinuation("1. one\n   a. ", 14) ?? {}), "a nested empty item steps out");
+  assert.equal(classify("a. one\nb. two"), "list");
+});
+
+test("Tab under a lettered item nests to its text, like a number", () => {
+  const r = indentLines("a. one\n- two", 7, 7);
+  assert.equal(r.text, "a. one\n   - two");
+  assert.equal(indentLines(r.text, 10, 10, true).text, "a. one\n- two", "Shift-Tab steps back out in one go");
+});
+
+test("the [ menu has an alphabetical list", () => {
+  const item = filterInserts("alpha")[0];
+  assert.equal(item.key, "letter");
+  assert.equal(item.snippet, "a. |");
+  assert.equal(filterInserts("letter")[0].key, "letter");
 });
 
 test("Enter on an empty item leaves the list", () => {
@@ -484,6 +509,41 @@ test("inline syntax, mentions in tables, callouts and tasks are told apart", () 
   assert.equal(kindOf("| @r[a|b] |", "@r[a|b]"), "mention");
   assert.equal(kindOf("> [!note] Hi", "[!note]"), "callout");
   assert.equal(kindOf("- [ ] do it", "- [ ] "), "marker");
+});
+
+// #42: ⌘. keeps the caret where it was on screen, within reason.
+test("focus mode lands the caret where it was, nudged off the edges", () => {
+  assert.equal(landingY(400, 1000), 400, "a comfortable spot is kept");
+  assert.equal(landingY(20, 1000), 150, "too near the top comes down");
+  assert.equal(landingY(960, 1000), 700, "too near the bottom comes up");
+  assert.equal(Math.round(landingY(-300, 900)), 300, "off screen above: a third down");
+  assert.equal(Math.round(landingY(2400, 900)), 300, "off screen below: a third down");
+});
+
+// #43: a bullet tabbed under "1. " has to reach the item's text to nest in it.
+test("Tab under a numbered item indents to its text", () => {
+  assert.equal(indentLines("1. one\n- sub", 8, 8).text, "1. one\n   - sub");
+  assert.equal(indentLines("10. ten\n- sub", 9, 9).text, "10. ten\n    - sub");
+  assert.equal(indentLines("1. one\n2. two", 8, 8).text, "1. one\n   2. two", "a number under a number too");
+  assert.equal(indentLines("1. one\n   - a\n   - b", 18, 18).text, "1. one\n   - a\n     - b", "under a bullet it's two again");
+  assert.equal(indentLines("- one\n- two", 8, 8).text, "- one\n  - two", "bullets are unchanged");
+});
+
+test("Shift-Tab under a numbered item comes back out in one step", () => {
+  assert.equal(indentLines("1. one\n   - sub", 12, 12, true).text, "1. one\n- sub");
+  assert.equal(indentLines("1. one\n   - a\n     - b", 22, 22, true).text, "1. one\n   - a\n   - b");
+});
+
+// #44: ⌥M carries the caret between a block and the whole note's markdown.
+test("a caret in a block maps to the joined note and back", () => {
+  const md = "# Title\n\nPara one.\n\n- a\n- b\n\nLast";
+  const blocks = splitBlocks(md);
+  for (let i = 0; i < blocks.length; i++) {
+    const start = blockStart(blocks, i);
+    assert.equal(md.slice(start, start + blocks[i].text.trimEnd().length), blocks[i].text.trimEnd(), `block ${i} starts where it is`);
+    assert.deepEqual(blockAt(blocks, start + 2), { index: i, offset: Math.min(2, blocks[i].text.length) });
+  }
+  assert.equal(blockAt(blocks, md.length).index, blocks.length - 1, "the very end is the last block");
 });
 
 let failed = 0;

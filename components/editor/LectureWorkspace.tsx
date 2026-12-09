@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isModeToggle, MODE_SHORTCUT } from "@/lib/editor/shortcuts";
-import { pdfTab } from "@/lib/pdfTab";
+import { isModeToggle } from "@/lib/editor/shortcuts";
 import { LiveEditor } from "./LiveEditor";
-import { HighContrastButton } from "./HighContrastButton";
+import { useKeepInView } from "./useKeepInView";
+import { DownloadGroup, ModeToggle, SaveStatus, TOOL_GROUP, ToolIcon, ViewGroup } from "./EditorToolbar";
 import { useHighContrast } from "./useHighContrast";
 import { Attachments, useUploader, type AttachedFile } from "./Attachments";
 import { LectureChecklist } from "../LectureChecklist";
@@ -93,7 +93,21 @@ export function LectureWorkspace({
 
   const done = items.filter((i) => i.done).length;
 
-  const toggleMinimal = useCallback(() => setMinimal((m) => !m), []);
+  // Switching layouts keeps the caret (or the block you were reading) where
+  // it was on screen; the focus layer used to open scrolled to the top (#42).
+  const noteRoot = useRef<HTMLDivElement>(null);
+  const keepInView = useKeepInView(noteRoot);
+  const minimalRef = useRef(minimal);
+  minimalRef.current = minimal;
+  const toggleMinimal = useCallback(() => {
+    keepInView();
+    setMinimal((m) => !m);
+  }, [keepInView]);
+  const leaveMinimal = useCallback(() => {
+    if (!minimalRef.current) return;
+    keepInView();
+    setMinimal(false);
+  }, [keepInView]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,12 +134,12 @@ export function LectureWorkspace({
       // caret isn't in a block (there, Escape exits the block first).
       if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA") {
         setShowTime(false);
-        setMinimal(false);
+        leaveMinimal();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleMinimal, files]);
+  }, [toggleMinimal, leaveMinimal, files]);
 
   // The page behind shouldn't scroll while the full-screen layer is up.
   useEffect(() => {
@@ -167,112 +181,53 @@ export function LectureWorkspace({
     />
   );
 
-  /** Every control in the toolbar is this tall, so they share a baseline. */
-  const CONTROL = "h-[32px]";
-
-  const status = (
-    <span className="flex items-center gap-1.5 text-[11px] text-n-400">
-      <span aria-hidden className={clsx("h-1.5 w-1.5 rounded-full", saved ? "bg-ok" : "bg-warn")} />
-      {saved ? "Up to date" : "Saving…"}
-    </span>
-  );
-
-  /** Live is first and highlighted when active, so the default is obvious. */
-  const modeToggle = (
-    <div className={clsx("flex items-center gap-0.5 rounded-md border border-n-200 bg-n-0 p-0.5", CONTROL)} role="group" aria-label="Editing mode">
-      {([["Live", false], ["Markdown", true]] as const).map(([label, value]) => (
-        <button
-          key={label}
-          onClick={() => setRaw(value)}
-          aria-pressed={raw === value}
-          title={`${label} (${MODE_SHORTCUT})`}
-          className={clsx(
-            "flex h-full items-center rounded-[5px] px-2 text-[11px] font-semibold transition-colors duration-[120ms]",
-            raw === value ? "bg-rust-500 text-white" : "text-n-500 hover:bg-n-50 hover:text-n-800",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-
-  const iconButton = `flex ${CONTROL} w-[32px] items-center justify-center rounded-md border transition-colors duration-[120ms]`;
-
+  // The same toolbar as project and task notes (components/editor/EditorToolbar.tsx),
+  // with the lecture's own pair - slides beside the note, time on it - as one more group.
   const toolbar = (
     <div className="flex items-center gap-1.5">
-      {status}
-      {modeToggle}
-      {files.length > 0 && (
-        <div className="flex items-center gap-0.5">
-          <button
+      <SaveStatus saved={saved} />
+      <ModeToggle raw={raw} onChange={setRaw} />
+      <div className={TOOL_GROUP} role="group" aria-label="Lecture">
+        {files.length > 0 && (
+          <ToolIcon
+            on={!!slides}
             onClick={() => setSlides((id) => (id ? null : files[0].id))}
-            aria-pressed={!!slides}
-            aria-label="Show the lecture PDF beside the note"
+            label="Show the lecture PDF beside the note"
             title="Lecture PDF beside the note (⌘⇧S)"
-            className={clsx(
-              iconButton,
-              slides ? "border-transparent bg-rust-500 text-white" : "border-n-200 bg-n-0 text-n-600 hover:bg-n-50 hover:text-n-800",
-            )}
           >
             {/* Two panes, split down the middle. */}
             <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
               <rect x="1.4" y="2.6" width="11.2" height="8.8" rx="1.4" stroke="currentColor" strokeWidth="1.3" />
               <path d="M7 2.6v8.8" stroke="currentColor" strokeWidth="1.3" />
             </svg>
-          </button>
-          {slides && files.length > 1 && (
-            <select
-              value={slides}
-              onChange={(e) => setSlides(e.target.value)}
-              aria-label="Which PDF"
-              className={clsx("max-w-[130px] rounded-md border border-n-200 bg-n-0 px-1.5 text-[11.5px] text-n-600 outline-none", CONTROL)}
-            >
-              {files.map((f) => (
-                <option key={f.id} value={f.id}>{f.filename}</option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
-      <button
-        onClick={() => setShowTime(true)}
-        aria-label="Time on this lecture"
-        title="Time on this lecture (⌘⇧T)"
-        className={clsx(iconButton, "border-n-200 bg-n-0 text-n-600 hover:bg-n-50 hover:text-n-800")}
-      >
-        {/* A clock reading ten past ten, so both hands are visible. */}
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-          <circle cx="7" cy="7" r="5.1" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M7 4.2V7l2.1 1.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      <a
-        href={pdfTab(`/api/lectures/pdf?id=${taskId}`, title)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label="Export this lecture as a PDF"
-        title="Export as PDF"
-        className={clsx(iconButton, "border-n-200 bg-n-0 text-n-600 hover:bg-n-50 hover:text-n-800")}
-      >
-        {/* A page with a turned corner and an arrow out of it. */}
-        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-          <path d="M3.2 1.8h4.4l3.2 3.2v7.2H3.2V1.8Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-          <path d="M7.6 1.8V5h3.2" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-          <path d="M7 6.9v3.2M5.7 8.8 7 10.1l1.3-1.3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </a>
-      <HighContrastButton isOn={isHighContrast} onToggle={toggleHighContrast} />
-      <button
-        onClick={toggleMinimal}
-        className={clsx(
-          "flex items-center rounded-md border border-n-200 bg-n-0 px-2.5 text-[11.5px] font-semibold text-n-600 transition-colors duration-[120ms] hover:bg-n-50",
-          CONTROL,
+          </ToolIcon>
         )}
-        title="Minimal mode (⌘.)"
-      >
-        {minimal ? "Exit" : "Focus"}
-      </button>
+        <ToolIcon onClick={() => setShowTime(true)} label="Time on this lecture" title="Time on this lecture (⌘⇧T)">
+          {/* A clock reading ten past ten, so both hands are visible. */}
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+            <circle cx="7" cy="7" r="5.1" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M7 4.2V7l2.1 1.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </ToolIcon>
+      </div>
+      {slides && files.length > 1 && (
+        <select
+          value={slides}
+          onChange={(e) => setSlides(e.target.value)}
+          aria-label="Which PDF"
+          className="h-8 max-w-[130px] rounded-md border border-n-200 bg-n-0 px-1.5 text-[11px] font-semibold text-n-600 outline-none"
+        >
+          {files.map((f) => (
+            <option key={f.id} value={f.id}>{f.filename}</option>
+          ))}
+        </select>
+      )}
+      <ViewGroup focus={minimal} onFocus={toggleMinimal} highContrast={isHighContrast} onHighContrast={toggleHighContrast} />
+      <DownloadGroup
+        pdfHref={`/api/lectures/pdf?id=${taskId}&download=1`}
+        mdHref={`/api/lectures/markdown?id=${taskId}`}
+        saved={saved}
+      />
     </div>
   );
 
@@ -324,6 +279,7 @@ export function LectureWorkspace({
           branch: rendering it in two places would remount it and throw away
           everything typed since the page loaded. */}
       <div
+        ref={noteRoot}
         {...dropProps}
         className={clsx(
           minimal

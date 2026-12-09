@@ -1,6 +1,7 @@
 import { newDoc, FAINT, INK, MARGIN, MUTED, RULE, RUST, CALLOUT_BG } from "./doc";
 import { ascent, drawMath, measureMath } from "./math";
 import { mentionHref, parseIssueRef } from "../mentions";
+import { roman } from "../listIndent";
 
 /**
  * Markdown as drawn PDF content.
@@ -31,7 +32,8 @@ type Inline = { text: string; font: "body" | "bold" | "italic" | "mono" | "maths
 
 const HEADING_SCALE = [1.7, 1.42, 1.2, 1.06, 1, 1];
 
-const LIST_ITEM = /^(\s*)(?:([-*+])|(\d+)[.)])\s+(.*)$/;
+/** A bullet, a number, or a letter (#45) - a letter prints as itself, "b.". */
+const LIST_ITEM = /^(\s*)(?:([-*+])|(\d+|[a-z])[.)])\s+(.*)$/;
 /** A bullet for each of the first four levels, so the depth reads at a glance; deeper levels cycle. */
 const BULLETS = ["•", "◦", "▪", "–"];
 /** A GFM task item's box: "[ ] text" / "[x] text", the text after the list marker. */
@@ -44,6 +46,25 @@ const TASK_BOX = /^\[([ xX])\](?:\s+(.*))?$/;
 export function taskItem(text: string): { checked: boolean | null; text: string } {
   const m = TASK_BOX.exec(text);
   return m ? { checked: m[1] !== " ", text: m[2] ?? "" } : { checked: null, text };
+}
+
+/**
+ * The marker for an item at `depth`: its number, "i." onwards for a bullet
+ * directly under a numbered item (#43, as the editor shows it), else a bullet
+ * for its depth. `levels` is carried from item to item like listDepth's stack.
+ */
+export function listMarker(levels: { ordered: boolean; bullets: number }[], depth: number, number: string | null): string {
+  levels.length = Math.min(levels.length, depth + 1);
+  // A new item at this level starts its children's count afresh.
+  const here = levels[depth] ?? { ordered: false, bullets: 0 };
+  const parent = depth > 0 ? levels[depth - 1] : undefined;
+  if (!levels[depth] || here.ordered !== (number !== null)) here.bullets = 0;
+  here.ordered = number !== null;
+  levels[depth] = here;
+  if (number !== null) return `${number}.`;
+  here.bullets++;
+  if (parent?.ordered) return `${roman(here.bullets)}.`;
+  return BULLETS[depth % BULLETS.length];
 }
 
 /** How far each level of nesting steps in. */
@@ -71,10 +92,12 @@ export function renderMarkdown(doc: PDFKit.PDFDocument, md: string, style: MdSty
   const lines = md.replace(/\r\n/g, "\n").split("\n");
   /** Indents of the open list levels; anything but a list item or a blank line ends the list. */
   const listIndents: number[] = [];
+  /** Per open level: was its last item numbered, and how many bullets it's held - for i, ii, iii (#43). */
+  const listLevels: { ordered: boolean; bullets: number }[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trimEnd();
-    if (line.trim() && !LIST_ITEM.test(line)) listIndents.length = 0;
+    if (line.trim() && !LIST_ITEM.test(line)) listIndents.length = listLevels.length = 0;
 
     // ── Fenced code: gather to the closing fence and draw as one block.
     const fence = /^\s*```(\w*)\s*$/.exec(line);
@@ -209,7 +232,7 @@ export function renderMarkdown(doc: PDFKit.PDFDocument, md: string, style: MdSty
       // for everything below the top - so a third and fourth level sat
       // exactly on the second, and the levels couldn't be told apart.
       const depth = listDepth(listIndents, lead);
-      const marker = bullet ? BULLETS[depth % BULLETS.length] : `${number}.`;
+      const marker = listMarker(listLevels, depth, bullet ? null : number);
 
       // The marker sits right-aligned in a gutter wide enough for "10.", so
       // the dots of 9. and 10. line up and the item's text never moves. It is

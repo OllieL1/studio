@@ -8,6 +8,8 @@
  * of the note.
  */
 
+import { indentStep, outdentStep } from "../listIndent";
+
 export type BlockKind =
   | "paragraph" | "heading" | "list" | "quote" | "code"
   | "table" | "rule" | "math" | "callout" | "columns";
@@ -20,7 +22,7 @@ export type Block = {
 
 export const FENCE = /^\s*(```|~~~)/;
 export const HEADING = /^\s{0,3}#{1,6}\s/;
-const LIST = /^\s*([-*+]|\d+[.)])\s/;
+const LIST = /^\s*([-*+]|\d+[.)]|[a-z][.)])\s/;
 const QUOTE = /^\s*>/;
 export const RULE = /^\s*([-*_])\s*(\1\s*){2,}$/;
 const TABLE_ROW = /\|/;
@@ -153,6 +155,28 @@ export function joinBlocks(blocks: { text: string }[]): string {
     .replace(/\n{3,}/g, "\n\n");
 }
 
+/**
+ * Where block `i` starts in the note joinBlocks makes - so a caret in a block
+ * can become a caret in Markdown mode (#44). Joined with a marker in its
+ * place, so the blank lines and dropped empty blocks are counted exactly as
+ * joinBlocks counts them.
+ */
+export function blockStart(blocks: { text: string }[], i: number): number {
+  if (i <= 0) return 0;
+  return joinBlocks([...blocks.slice(0, i), { text: "\u0000" }]).lastIndexOf("\u0000");
+}
+
+/** The other way: which block an offset in the joined note falls in, and where in it. */
+export function blockAt(blocks: { text: string }[], offset: number): { index: number; offset: number } {
+  let index = 0;
+  for (let i = 1; i < blocks.length; i++) {
+    if (blockStart(blocks, i) > offset) break;
+    index = i;
+  }
+  const into = Math.max(0, offset - blockStart(blocks, index));
+  return { index, offset: Math.min(into, blocks[index]?.text.length ?? 0) };
+}
+
 /** Re-derive a block's kind after an edit, keeping its id. */
 export function retype(b: Block): Block {
   const kind = classify(b.text);
@@ -174,7 +198,7 @@ export function listContinuation(
 ): { insert: string } | { outdent: true } | { exit: true; text: string } | null {
   const before = text.slice(0, caret);
   const line = before.slice(before.lastIndexOf("\n") + 1);
-  const m = /^(\s*)([-*+]|\d+[.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line);
+  const m = /^(\s*)([-*+]|\d+[.)]|[a-z][.)])(\s+)(\[[ xX]\]\s+)?(.*)$/.exec(line);
   if (!m) return null;
 
   const [, indent, marker, space, task, rest] = m;
@@ -187,8 +211,19 @@ export function listContinuation(
     return { exit: true, text: text.slice(0, caret - line.length) + text.slice(lineEnd) };
   }
 
-  const next = /^\d/.test(marker) ? `${parseInt(marker, 10) + 1}${marker.slice(-1)}` : marker;
+  const next = nextMarker(marker);
   return { insert: `\n${indent}${next}${space}${task ? "[ ] " : ""}` };
+}
+
+/**
+ * The marker after this one: "2." after "1.", "b." after "a." (#45), the same
+ * bullet after a bullet. Letters stop at "z." rather than inventing "aa.".
+ */
+export function nextMarker(marker: string): string {
+  const close = marker.slice(-1);
+  if (/^\d/.test(marker)) return `${parseInt(marker, 10) + 1}${close}`;
+  if (/^[a-z][.)]$/.test(marker)) return `${marker[0] < "z" ? String.fromCharCode(marker.charCodeAt(0) + 1) : "z"}${close}`;
+  return marker;
 }
 
 /**
@@ -207,7 +242,6 @@ export function quoteContinuation(text: string, caret: number): { insert: string
   return { insert: `\n${m[1].trimEnd()} ` };
 }
 
-const INDENT = "  ";
 
 /**
  * Tab and Shift-Tab over the selected lines.
@@ -215,6 +249,7 @@ const INDENT = "  ";
  * Indenting by hand with spaces is the single most annoying thing about
  * writing nested bullets, so Tab shifts whole lines rather than inserting a
  * character. Outdent removes up to one indent's worth of leading space.
+ * Under a numbered item a step is to the item's text (see lib/listIndent.ts).
  */
 export function indentLines(
   text: string,
@@ -230,18 +265,24 @@ export function indentLines(
   const after = text.slice(to);
   const lines = text.slice(from, to).split("\n");
 
+  // Under a numbered item one step is to the item's text, not two spaces:
+  // two would leave a bullet short of nesting in "1. " (#43). The first
+  // line decides the step and every selected line moves by it.
+  const step = outdent ? outdentStep(text, from) : indentStep(text, from);
+
   let firstDelta = 0;
   let total = 0;
   const shifted = lines.map((line, i) => {
     if (outdent) {
-      const lead = /^[ \t]{1,2}/.exec(line)?.[0] ?? "";
-      if (i === 0) firstDelta = -lead.length;
-      total -= lead.length;
-      return line.slice(lead.length);
+      const room = /^[ \t]*/.exec(line)![0].length;
+      const cut = Math.min(step, room);
+      if (i === 0) firstDelta = -cut;
+      total -= cut;
+      return line.slice(cut);
     }
-    if (i === 0) firstDelta = INDENT.length;
-    total += INDENT.length;
-    return INDENT + line;
+    if (i === 0) firstDelta = step;
+    total += step;
+    return " ".repeat(step) + line;
   });
 
   return {
@@ -275,7 +316,7 @@ export function sourceOffset(md: string, visibleTarget: number): number {
   while (i < md.length) {
     if (atLineStart()) {
       const rest = md.slice(i);
-      const skip = /^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|>\s?))/.exec(rest);
+      const skip = /^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|(?:\d+|[a-z])[.)]\s+|>\s?))/.exec(rest);
       if (skip) {
         i += skip[1].length;
         continue;
@@ -376,6 +417,7 @@ export const INSERTS: Insert[] = [
   { block: true as const, key: "h3", label: "Heading 3", hint: "Smallest · ######", terms: ["h3", "3", "sub", "minor"], snippet: "###### |" },
   { block: true as const, key: "bullet", label: "Bullet list", hint: "- item", terms: ["ul", "list", "point"], snippet: "- |" },
   { block: true as const, key: "number", label: "Numbered list", hint: "1. item", terms: ["ol", "ordered", "step"], snippet: "1. |" },
+  { block: true as const, key: "letter", label: "Alphabetical list", hint: "a. item", terms: ["abc", "letter", "lettered", "alpha"], snippet: "a. |" },
   { block: true as const, key: "todo", label: "Checklist", hint: "- [ ] task", terms: ["task", "check", "todo"], snippet: "- [ ] |" },
   { block: true as const, key: "quote", label: "Quote", hint: "> quoted", terms: ["blockquote", "cite"], snippet: "> |" },
   { block: true as const, key: "code", label: "Code block", hint: "Fenced, with syntax", terms: ["fence", "pre", "snippet"], snippet: "```\n|\n```" },

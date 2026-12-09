@@ -1,15 +1,15 @@
 "use client";
 
 import type { Route } from "next";
-import { isModeToggle, MODE_SHORTCUT } from "@/lib/editor/shortcuts";
-import { pdfTab } from "@/lib/pdfTab";
+import { isModeToggle } from "@/lib/editor/shortcuts";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteNote, readNoteBody, setNoteTags, updateNote } from "@/app/nexusActions";
 import { LiveEditor } from "../editor/LiveEditor";
-import { HighContrastButton } from "../editor/HighContrastButton";
+import { DeleteButton, DownloadGroup, ModeToggle, SaveStatus, ViewGroup } from "../editor/EditorToolbar";
 import { useHighContrast } from "../editor/useHighContrast";
 import { TagPicker } from "./TagPicker";
+import { useKeepInView } from "../editor/useKeepInView";
 import { clsx } from "@/lib/clsx";
 
 /**
@@ -49,7 +49,16 @@ export function NoteEditor({
   const { isHighContrast, toggleHighContrast } = useHighContrast();
   const [, startTransition] = useTransition();
 
-  const toggleMinimal = useCallback(() => setMinimal((m) => !m), []);
+  // Switching layouts keeps the caret (or the block you were reading) where
+  // it was on screen, as the lectures do (#42).
+  const noteRoot = useRef<HTMLDivElement>(null);
+  const keepInView = useKeepInView(noteRoot);
+  const minimalRef = useRef(minimal);
+  minimalRef.current = minimal;
+  const toggleMinimal = useCallback(() => {
+    keepInView();
+    setMinimal((m) => !m);
+  }, [keepInView]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +76,7 @@ export function NoteEditor({
       // exits the block first. Listening in the capture phase matters - the
       // editor blurs the block on this same keypress, and by the time a
       // bubbling listener ran it would find nothing focused and leave too.
-      if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA") setMinimal(false);
+      if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA" && minimalRef.current) toggleMinimal();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -90,15 +99,8 @@ export function NoteEditor({
     };
   }, [minimal]);
 
-  // Clicked just after typing, the download would beat the save to the server
-  // and miss the last words, so it waits for the save to land.
   const markdownHref = `/api/project/notes/markdown?id=${note.id}`;
-  const [isDownloadWaiting, setIsDownloadWaiting] = useState(false);
-  useEffect(() => {
-    if (!isDownloadWaiting || !saved) return;
-    setIsDownloadWaiting(false);
-    window.location.assign(markdownHref);
-  }, [isDownloadWaiting, saved, markdownHref]);
+  const pdfHref = `/api/project/notes/pdf?ids=${note.id}&download=1`;
 
   const save = (patch: Parameters<typeof updateNote>[1]) =>
     startTransition(async () => {
@@ -120,77 +122,30 @@ export function NoteEditor({
     if (next !== titleBeforeEdit.current) save({ title: next });
   };
 
-  const status = (
-    <span className="flex items-center gap-1.5 text-[11px] text-n-400">
-      <span aria-hidden className={clsx("h-1.5 w-1.5 rounded-full", saved ? "bg-ok" : "bg-warn")} />
-      {saved ? "Saved" : "Saving…"}
-    </span>
+  const status = <SaveStatus saved={saved} />;
+  const modeToggle = <ModeToggle raw={raw} onChange={setRaw} />;
+  const viewGroup = (
+    <ViewGroup focus={minimal} onFocus={toggleMinimal} highContrast={isHighContrast} onHighContrast={toggleHighContrast} />
   );
-
-  const modeToggle = (
-    <div className="flex h-8 items-center gap-0.5 rounded-md border border-n-200 bg-n-0 p-0.5" role="group" aria-label="Editing mode">
-      {([["Live", false], ["Markdown", true]] as const).map(([label, mode]) => (
-        <button
-          key={label}
-          onClick={() => setRaw(mode)}
-          aria-pressed={raw === mode}
-          title={`${label} (${MODE_SHORTCUT})`}
-          className={clsx(
-            "flex h-full items-center rounded-[5px] px-2 text-[11px] font-semibold transition-colors duration-[120ms]",
-            raw === mode ? "bg-rust-500 text-white" : "text-n-500 hover:bg-n-50 hover:text-n-800",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-
-  const focusButton = (
-    <button
-      onClick={toggleMinimal}
-      title="Minimal mode (⌘.)"
-      className="flex h-8 shrink-0 items-center rounded-md border border-n-200 bg-n-0 px-2.5 text-[11.5px] font-semibold text-n-600 transition-colors duration-[120ms] hover:bg-n-50"
-    >
-      {minimal ? "Exit" : "Focus"}
-    </button>
-  );
-
-  const pdfLink = (
-    <a
-      href={pdfTab(`/api/project/notes/pdf?ids=${note.id}`, title || "Note")}
-      target="_blank"
-      rel="noreferrer"
-      title="Export this note to PDF"
-      className="flex h-8 shrink-0 items-center rounded-md border border-n-200 bg-n-0 px-2.5 text-[11.5px] font-semibold text-n-600 transition-colors duration-[120ms] hover:bg-n-50"
-    >
-      PDF
-    </a>
-  );
-
-  const highContrastButton = <HighContrastButton isOn={isHighContrast} onToggle={toggleHighContrast} />;
-
-  const markdownLink = (
-    <a
-      href={markdownHref}
-      download
-      onClick={(e) => {
-        if (saved) return;
-        e.preventDefault();
-        setIsDownloadWaiting(true);
+  const downloadGroup = <DownloadGroup pdfHref={pdfHref} mdHref={markdownHref} saved={saved} />;
+  const deleteButton = (
+    <DeleteButton
+      label="Delete this note"
+      onDelete={() => {
+        if (!confirm(`Delete "${title}"?`)) return;
+        startTransition(async () => {
+          await deleteNote(note.id);
+          router.push(backHref as Route);
+        });
       }}
-      title="Download this note as markdown"
-      className="flex h-8 shrink-0 items-center rounded-md border border-n-200 bg-n-0 px-2.5 text-[11.5px] font-semibold text-n-600 transition-colors duration-[120ms] hover:bg-n-50"
-    >
-      MD
-    </a>
+    />
   );
 
   return (
     // One tree for both layouts - only classes change - so the editor is never
     // remounted (and what was typed since the page loaded never lost).
     // m-0: the parent's space-y margin would shrink a fixed layer (#37).
-    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4", minimal && isHighContrast && "editor-high-contrast")}>
+    <div ref={noteRoot} className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4", minimal && isHighContrast && "editor-high-contrast")}>
       {minimal && (
         // Ultra-minimal: the bar is a 12px strip until the pointer nears it.
         <div
@@ -208,10 +163,8 @@ export function NoteEditor({
             <div className="flex shrink-0 items-center gap-1.5">
               {status}
               {modeToggle}
-              {pdfLink}
-              {highContrastButton}
-              {markdownLink}
-              {focusButton}
+              {viewGroup}
+              {downloadGroup}
             </div>
           </div>
         </div>
@@ -265,7 +218,7 @@ export function NoteEditor({
           aria-pressed={pinned}
           title="Pin to the top of Nexus"
           className={clsx(
-            "h-8 shrink-0 rounded-md border px-2.5 text-[11.5px] font-semibold transition-colors duration-[120ms]",
+            "h-8 shrink-0 rounded-md border px-2.5 text-[11px] font-semibold transition-colors duration-[120ms]",
             pinned ? "border-transparent bg-rust-500 text-white" : "border-n-200 bg-n-0 text-n-600 hover:bg-n-50",
           )}
         >
@@ -273,22 +226,9 @@ export function NoteEditor({
         </button>}
         {status}
         {modeToggle}
-        {focusButton}
-        {pdfLink}
-        {highContrastButton}
-        {markdownLink}
-        <button
-          onClick={() => {
-            if (!confirm(`Delete "${title}"?`)) return;
-            startTransition(async () => {
-              await deleteNote(note.id);
-              router.push(backHref as Route);
-            });
-          }}
-          className="h-8 shrink-0 rounded-md border border-n-200 bg-n-0 px-2.5 text-[11.5px] font-semibold text-n-500 transition-colors duration-[120ms] hover:bg-danger-soft hover:text-danger"
-        >
-          Delete
-        </button>
+        {viewGroup}
+        {downloadGroup}
+        {deleteButton}
       </div>}
 
       {!minimal && (
