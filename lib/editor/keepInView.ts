@@ -13,6 +13,8 @@ export type Anchor = {
   el: HTMLElement;
   /** A textarea's caret is followed to its line; anything else by its top. */
   caret: boolean;
+  /** In a textarea, follow this offset's line instead (the caret's if unset). */
+  at?: number;
   /** The point's distance from the top of the viewport, before the switch. */
   screenY: number;
 };
@@ -29,7 +31,7 @@ export function landingY(screenY: number, viewport: number): number {
  * How far below a textarea's top its caret's line sits. A mirror div with the
  * textarea's metrics holds the text up to the caret, so wrapped lines count.
  */
-export function caretTop(el: HTMLTextAreaElement): number {
+export function caretTop(el: HTMLTextAreaElement, pos = el.selectionStart ?? 0): number {
   const style = getComputedStyle(el);
   const mirror = document.createElement("div");
   for (const p of [
@@ -46,7 +48,7 @@ export function caretTop(el: HTMLTextAreaElement): number {
   mirror.style.left = "-9999px";
   mirror.style.whiteSpace = "pre-wrap";
   mirror.style.overflowWrap = "break-word";
-  mirror.textContent = el.value.slice(0, el.selectionStart ?? 0);
+  mirror.textContent = el.value.slice(0, pos);
   const marker = document.createElement("span");
   marker.textContent = "​";
   mirror.appendChild(marker);
@@ -57,9 +59,10 @@ export function caretTop(el: HTMLTextAreaElement): number {
 }
 
 /** The viewport y of the point an anchor follows. */
-function pointY(a: Pick<Anchor, "el" | "caret">): number {
+function pointY(a: Pick<Anchor, "el" | "caret" | "at">): number {
   const top = a.el.getBoundingClientRect().top;
-  return a.caret && a.el instanceof HTMLTextAreaElement ? top + caretTop(a.el) : top;
+  if (!(a.el instanceof HTMLTextAreaElement) || (!a.caret && a.at === undefined)) return top;
+  return top + caretTop(a.el, a.at ?? a.el.selectionStart ?? 0);
 }
 
 /**
@@ -88,6 +91,23 @@ export function findAnchor(root: HTMLElement | null): Anchor | null {
   return best ? { el: best, caret: false, screenY: best.getBoundingClientRect().top } : null;
 }
 
+/**
+ * The offset in a textarea whose line sits at viewport height `y`: a binary
+ * search with caretTop, so wrapped lines count. For leaving Markdown mode
+ * without the caret in it - the line across the middle is what stays put.
+ */
+export function offsetAtY(el: HTMLTextAreaElement, y: number): number {
+  const top = el.getBoundingClientRect().top;
+  let lo = 0;
+  let hi = el.value.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (top + caretTop(el, mid) <= y) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
 /** The nearest ancestor that scrolls, or the page. */
 function scroller(el: HTMLElement): HTMLElement {
   for (let p = el.parentElement; p; p = p.parentElement) {
@@ -104,7 +124,9 @@ export function restoreAnchor(a: Anchor): void {
   const page = box === document.scrollingElement || box === document.documentElement;
   const viewTop = page ? 0 : box.getBoundingClientRect().top;
   const viewHeight = page ? window.innerHeight : box.clientHeight;
-  const want = viewTop + landingY(a.screenY - viewTop, viewHeight);
+  // A caret is nudged in from the edges; a block goes back exactly where it
+  // was - a long one's top is often above the screen, and that's fine.
+  const want = viewTop + (a.caret ? landingY(a.screenY - viewTop, viewHeight) : a.screenY - viewTop);
   box.scrollTop += pointY(a) - want;
   // The switch shouldn't cost the caret: focus it again, without the browser's own scroll.
   if (a.caret && document.activeElement !== a.el) a.el.focus({ preventScroll: true });

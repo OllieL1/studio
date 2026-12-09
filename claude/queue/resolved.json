@@ -342,5 +342,13 @@
     "status": "done",
     "note": "A bullet indented under a numbered item now nests inside it and counts i, ii, iii, both in the note and in the PDF. Bullets under those go back to ordinary bullets, and bullet lists that aren't under a number are unchanged.\n\nWhat was wrong: Tab indents by two spaces, but markdown only nests a line under \"1. \" once it reaches the item's text, which is three spaces in (four under \"10. \"). So a bullet tabbed under a number was drawn as a separate list after it, not inside it. Two fixes: notes are re-indented on the way to the screen, so ones you've already written come out right without being edited; and Tab under a numbered item now indents straight to its text (Shift-Tab comes back out in one step), so new notes are saved as standard markdown. In the PDF the count restarts under each number (1. i, ii, then 2. i). Caveat: I checked the PDF by rendering a sample and looking at it, but couldn't open the editor in a browser from here, so the on-screen i, ii, iii is checked by tests, not by eye.",
     "at": "2026-12-09T13:30:08.430Z"
+  },
+  {
+    "id": "cmxg9x7ao008715j88fq4ijko",
+    "number": 44,
+    "title": "same as with the focus mode enhacncement, we just did, can we ensure that ALT + M holds the cursor and viewport in the same place i.e.",
+    "status": "done",
+    "note": "⌥M now keeps your place. Before, switching between Live and Markdown rebuilt the editor and dropped you wherever the new layout put you, usually the top. Now, if you're typing, the caret moves to the same spot in the other mode and its line stays where it was on screen. Going back to Live reopens the block the caret is in, instead of leaving nothing open. If you're just reading, the block across the middle of the screen stays put. Blocks you didn't change keep their rendered look straight away on the way back to Live, so the note no longer flashes empty while it re-renders. It works in lecture, project and task notes, and in focus mode. I checked it in a real browser: the caret line stayed at the same height on screen both ways, and the middle block didn't move a pixel. Caveat: clicking the Live/Markdown buttons (rather than ⌥M) takes focus off the text first, so a click keeps your scroll position but not the caret.",
+    "at": "2026-12-09T16:36:31.154Z"
   }
 ]

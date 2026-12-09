@@ -1,7 +1,7 @@
 /** The live editor's block model: splitting, joining, typing helpers, inserts. */
 import assert from "node:assert/strict";
 import {
-  applyInsert, autoArrow, caretLine, classify, filterInserts, indentLines, INSERTS,
+  applyInsert, autoArrow, blockAt, blockStart, caretLine, classify, filterInserts, indentLines, INSERTS,
   joinBlocks, listContinuation, quoteContinuation, parseCallout, parseColumns, serializeCallout,
   serializeColumns, sourceOffset, splitBlocks,
 } from "../lib/editor/blocks";
@@ -508,6 +508,18 @@ test("Tab under a numbered item indents to its text", () => {
 test("Shift-Tab under a numbered item comes back out in one step", () => {
   assert.equal(indentLines("1. one\n   - sub", 12, 12, true).text, "1. one\n- sub");
   assert.equal(indentLines("1. one\n   - a\n     - b", 22, 22, true).text, "1. one\n   - a\n   - b");
+});
+
+// #44: ⌥M carries the caret between a block and the whole note's markdown.
+test("a caret in a block maps to the joined note and back", () => {
+  const md = "# Title\n\nPara one.\n\n- a\n- b\n\nLast";
+  const blocks = splitBlocks(md);
+  for (let i = 0; i < blocks.length; i++) {
+    const start = blockStart(blocks, i);
+    assert.equal(md.slice(start, start + blocks[i].text.trimEnd().length), blocks[i].text.trimEnd(), `block ${i} starts where it is`);
+    assert.deepEqual(blockAt(blocks, start + 2), { index: i, offset: Math.min(2, blocks[i].text.length) });
+  }
+  assert.equal(blockAt(blocks, md.length).index, blocks.length - 1, "the very end is the last block");
 });
 
 let failed = 0;

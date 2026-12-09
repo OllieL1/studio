@@ -155,6 +155,28 @@ export function joinBlocks(blocks: { text: string }[]): string {
     .replace(/\n{3,}/g, "\n\n");
 }
 
+/**
+ * Where block `i` starts in the note joinBlocks makes - so a caret in a block
+ * can become a caret in Markdown mode (#44). Joined with a marker in its
+ * place, so the blank lines and dropped empty blocks are counted exactly as
+ * joinBlocks counts them.
+ */
+export function blockStart(blocks: { text: string }[], i: number): number {
+  if (i <= 0) return 0;
+  return joinBlocks([...blocks.slice(0, i), { text: "\u0000" }]).lastIndexOf("\u0000");
+}
+
+/** The other way: which block an offset in the joined note falls in, and where in it. */
+export function blockAt(blocks: { text: string }[], offset: number): { index: number; offset: number } {
+  let index = 0;
+  for (let i = 1; i < blocks.length; i++) {
+    if (blockStart(blocks, i) > offset) break;
+    index = i;
+  }
+  const into = Math.max(0, offset - blockStart(blocks, index));
+  return { index, offset: Math.min(into, blocks[index]?.text.length ?? 0) };
+}
+
 /** Re-derive a block's kind after an edit, keeping its id. */
 export function retype(b: Block): Block {
   const kind = classify(b.text);
