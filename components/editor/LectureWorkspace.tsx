@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isModeToggle, MODE_SHORTCUT } from "@/lib/editor/shortcuts";
 import { pdfTab } from "@/lib/pdfTab";
 import { LiveEditor } from "./LiveEditor";
+import { useKeepInView } from "./useKeepInView";
 import { HighContrastButton } from "./HighContrastButton";
 import { useHighContrast } from "./useHighContrast";
 import { Attachments, useUploader, type AttachedFile } from "./Attachments";
@@ -93,7 +94,21 @@ export function LectureWorkspace({
 
   const done = items.filter((i) => i.done).length;
 
-  const toggleMinimal = useCallback(() => setMinimal((m) => !m), []);
+  // Switching layouts keeps the caret (or the block you were reading) where
+  // it was on screen; the focus layer used to open scrolled to the top (#42).
+  const noteRoot = useRef<HTMLDivElement>(null);
+  const keepInView = useKeepInView(noteRoot);
+  const minimalRef = useRef(minimal);
+  minimalRef.current = minimal;
+  const toggleMinimal = useCallback(() => {
+    keepInView();
+    setMinimal((m) => !m);
+  }, [keepInView]);
+  const leaveMinimal = useCallback(() => {
+    if (!minimalRef.current) return;
+    keepInView();
+    setMinimal(false);
+  }, [keepInView]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,12 +135,12 @@ export function LectureWorkspace({
       // caret isn't in a block (there, Escape exits the block first).
       if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA") {
         setShowTime(false);
-        setMinimal(false);
+        leaveMinimal();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleMinimal, files]);
+  }, [toggleMinimal, leaveMinimal, files]);
 
   // The page behind shouldn't scroll while the full-screen layer is up.
   useEffect(() => {
@@ -324,6 +339,7 @@ export function LectureWorkspace({
           branch: rendering it in two places would remount it and throw away
           everything typed since the page loaded. */}
       <div
+        ref={noteRoot}
         {...dropProps}
         className={clsx(
           minimal

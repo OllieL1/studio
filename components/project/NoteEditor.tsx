@@ -10,6 +10,7 @@ import { LiveEditor } from "../editor/LiveEditor";
 import { HighContrastButton } from "../editor/HighContrastButton";
 import { useHighContrast } from "../editor/useHighContrast";
 import { TagPicker } from "./TagPicker";
+import { useKeepInView } from "../editor/useKeepInView";
 import { clsx } from "@/lib/clsx";
 
 /**
@@ -49,7 +50,16 @@ export function NoteEditor({
   const { isHighContrast, toggleHighContrast } = useHighContrast();
   const [, startTransition] = useTransition();
 
-  const toggleMinimal = useCallback(() => setMinimal((m) => !m), []);
+  // Switching layouts keeps the caret (or the block you were reading) where
+  // it was on screen, as the lectures do (#42).
+  const noteRoot = useRef<HTMLDivElement>(null);
+  const keepInView = useKeepInView(noteRoot);
+  const minimalRef = useRef(minimal);
+  minimalRef.current = minimal;
+  const toggleMinimal = useCallback(() => {
+    keepInView();
+    setMinimal((m) => !m);
+  }, [keepInView]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +77,7 @@ export function NoteEditor({
       // exits the block first. Listening in the capture phase matters - the
       // editor blurs the block on this same keypress, and by the time a
       // bubbling listener ran it would find nothing focused and leave too.
-      if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA") setMinimal(false);
+      if (e.key === "Escape" && document.activeElement?.tagName !== "TEXTAREA" && minimalRef.current) toggleMinimal();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -190,7 +200,7 @@ export function NoteEditor({
     // One tree for both layouts - only classes change - so the editor is never
     // remounted (and what was typed since the page loaded never lost).
     // m-0: the parent's space-y margin would shrink a fixed layer (#37).
-    <div className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4", minimal && isHighContrast && "editor-high-contrast")}>
+    <div ref={noteRoot} className={clsx(minimal ? "animate-fade-in fixed inset-0 z-[60] m-0 overflow-y-auto bg-n-0" : "space-y-4", minimal && isHighContrast && "editor-high-contrast")}>
       {minimal && (
         // Ultra-minimal: the bar is a 12px strip until the pointer nears it.
         <div

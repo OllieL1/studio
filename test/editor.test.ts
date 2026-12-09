@@ -7,6 +7,7 @@ import {
 } from "../lib/editor/blocks";
 import { fitTextarea } from "../lib/editor/fitTextarea";
 import { highlightMarkdown } from "../lib/editor/highlightMarkdown";
+import { landingY } from "../lib/editor/keepInView";
 
 const tests: [string, () => void][] = [];
 const test = (n: string, f: () => void) => tests.push([n, f]);
@@ -484,6 +485,15 @@ test("inline syntax, mentions in tables, callouts and tasks are told apart", () 
   assert.equal(kindOf("| @r[a|b] |", "@r[a|b]"), "mention");
   assert.equal(kindOf("> [!note] Hi", "[!note]"), "callout");
   assert.equal(kindOf("- [ ] do it", "- [ ] "), "marker");
+});
+
+// #42: ⌘. keeps the caret where it was on screen, within reason.
+test("focus mode lands the caret where it was, nudged off the edges", () => {
+  assert.equal(landingY(400, 1000), 400, "a comfortable spot is kept");
+  assert.equal(landingY(20, 1000), 150, "too near the top comes down");
+  assert.equal(landingY(960, 1000), 700, "too near the bottom comes up");
+  assert.equal(Math.round(landingY(-300, 900)), 300, "off screen above: a third down");
+  assert.equal(Math.round(landingY(2400, 900)), 300, "off screen below: a third down");
 });
 
 let failed = 0;

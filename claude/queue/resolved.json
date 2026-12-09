@@ -326,5 +326,13 @@
     "status": "done",
     "note": "Pressing Enter on a blank nested bullet now moves it back one level, the same as Shift+Tab. At the root level it takes you to a new block, and Ctrl+Enter still does that from any level. Numbered lists and checklists work the same way; before, Enter on a blank checklist item just kept adding more. Pressing Enter with the cursor right before a bullet's text now adds a blank bullet above it instead of removing its bullet point.",
     "at": "2026-12-04T15:08:12.067Z"
+  },
+  {
+    "id": "cmxbxdbd500fc15aorbezthfo",
+    "number": 42,
+    "title": "ensure when we do ctrl . to switch to focus mode that we retain where the cursor was so that the viewport in focus mode can be put with the cursor in focus",
+    "status": "done",
+    "note": "⌘. (Ctrl+.) now keeps your place. Before, the focus layer always opened scrolled to the top, so the line you were typing on was somewhere below the fold. Now, if you're typing, the caret's line lands where it was on screen (nudged in from the very top or bottom, or a third of the way down if it was off screen), and the block keeps focus so you can carry on typing. If you're just reading, the block in the middle of the screen stays put. It works both ways, so ⌘. twice brings you back where you started, and Escape out of focus mode does the same. Project and Nexus notes have the same ⌘. focus mode and get the same fix. Caveat: I couldn't drive a browser from here to watch it, so this is checked by typecheck and tests, not by eye. If the caret still lands off screen, tell me which page and whether the PDF was open beside the note.",
+    "at": "2026-12-09T13:26:56.307Z"
   }
 ]
