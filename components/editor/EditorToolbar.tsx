@@ -11,11 +11,13 @@ import { clsx } from "@/lib/clsx";
  * Controls come in bordered groups: how you edit (Live/Markdown), how you see
  * the note (focus, contrast), what you can take away (PDF, MD). Rust marks
  * only what's switched on; a choice of one (Live/Markdown) shows its pick as
- * a quiet raised tab.
+ * a flat soft fill - no edge line, which made the tab look like it sat low.
  */
 
 export const TOOL_GROUP = "flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-n-200 bg-n-0 p-0.5";
-const SEGMENT = "flex h-full items-center justify-center rounded-[5px] text-[11px] font-semibold transition-colors duration-[120ms]";
+// rounded-[7px]: the group's corners (rounded-md, 10px here) less its 1px border and
+// 2px inset, so the inner curves run parallel to the outer ones.
+const SEGMENT = "flex h-full items-center justify-center rounded-[7px] text-[11px] font-semibold transition-colors duration-[120ms]";
 const IDLE = "text-n-500 hover:bg-n-50 hover:text-n-800";
 const ON = "bg-rust-500 text-white";
 
@@ -66,7 +68,7 @@ export function ModeToggle({ raw, onChange }: { raw: boolean; onChange: (raw: bo
           onClick={() => onChange(mode)}
           aria-pressed={raw === mode}
           title={`${label} (${MODE_SHORTCUT})`}
-          className={clsx(SEGMENT, "px-2", raw === mode ? "bg-n-100 text-n-900 shadow-[0_1px_0_var(--color-n-200)]" : IDLE)}
+          className={clsx(SEGMENT, "px-2", raw === mode ? "bg-n-100 text-n-900" : IDLE)}
         >
           {label}
         </button>
