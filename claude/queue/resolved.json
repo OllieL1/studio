@@ -334,5 +334,13 @@
     "status": "done",
     "note": "⌘. (Ctrl+.) now keeps your place. Before, the focus layer always opened scrolled to the top, so the line you were typing on was somewhere below the fold. Now, if you're typing, the caret's line lands where it was on screen (nudged in from the very top or bottom, or a third of the way down if it was off screen), and the block keeps focus so you can carry on typing. If you're just reading, the block in the middle of the screen stays put. It works both ways, so ⌘. twice brings you back where you started, and Escape out of focus mode does the same. Project and Nexus notes have the same ⌘. focus mode and get the same fix. Caveat: I couldn't drive a browser from here to watch it, so this is checked by typecheck and tests, not by eye. If the caret still lands off screen, tell me which page and whether the PDF was open beside the note.",
     "at": "2026-12-09T13:26:56.307Z"
+  },
+  {
+    "id": "cmxg5osrq00f515n43sntt9yv",
+    "number": 43,
+    "title": "can we ensure that we correctly style a nested bullet of a numbered list i.e.",
+    "status": "done",
+    "note": "A bullet indented under a numbered item now nests inside it and counts i, ii, iii, both in the note and in the PDF. Bullets under those go back to ordinary bullets, and bullet lists that aren't under a number are unchanged.\n\nWhat was wrong: Tab indents by two spaces, but markdown only nests a line under \"1. \" once it reaches the item's text, which is three spaces in (four under \"10. \"). So a bullet tabbed under a number was drawn as a separate list after it, not inside it. Two fixes: notes are re-indented on the way to the screen, so ones you've already written come out right without being edited; and Tab under a numbered item now indents straight to its text (Shift-Tab comes back out in one step), so new notes are saved as standard markdown. In the PDF the count restarts under each number (1. i, ii, then 2. i). Caveat: I checked the PDF by rendering a sample and looking at it, but couldn't open the editor in a browser from here, so the on-screen i, ii, iii is checked by tests, not by eye.",
+    "at": "2026-12-09T13:30:08.430Z"
   }
 ]

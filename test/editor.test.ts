@@ -496,6 +496,20 @@ test("focus mode lands the caret where it was, nudged off the edges", () => {
   assert.equal(Math.round(landingY(2400, 900)), 300, "off screen below: a third down");
 });
 
+// #43: a bullet tabbed under "1. " has to reach the item's text to nest in it.
+test("Tab under a numbered item indents to its text", () => {
+  assert.equal(indentLines("1. one\n- sub", 8, 8).text, "1. one\n   - sub");
+  assert.equal(indentLines("10. ten\n- sub", 9, 9).text, "10. ten\n    - sub");
+  assert.equal(indentLines("1. one\n2. two", 8, 8).text, "1. one\n   2. two", "a number under a number too");
+  assert.equal(indentLines("1. one\n   - a\n   - b", 18, 18).text, "1. one\n   - a\n     - b", "under a bullet it's two again");
+  assert.equal(indentLines("- one\n- two", 8, 8).text, "- one\n  - two", "bullets are unchanged");
+});
+
+test("Shift-Tab under a numbered item comes back out in one step", () => {
+  assert.equal(indentLines("1. one\n   - sub", 12, 12, true).text, "1. one\n- sub");
+  assert.equal(indentLines("1. one\n   - a\n     - b", 22, 22, true).text, "1. one\n   - a\n   - b");
+});
+
 let failed = 0;
 for (const [name, fn] of tests) {
   try { fn(); console.log(`  \x1b[32m✓\x1b[0m ${name}`); }

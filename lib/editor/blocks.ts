@@ -8,6 +8,8 @@
  * of the note.
  */
 
+import { indentStep, outdentStep } from "../listIndent";
+
 export type BlockKind =
   | "paragraph" | "heading" | "list" | "quote" | "code"
   | "table" | "rule" | "math" | "callout" | "columns";
@@ -207,7 +209,6 @@ export function quoteContinuation(text: string, caret: number): { insert: string
   return { insert: `\n${m[1].trimEnd()} ` };
 }
 
-const INDENT = "  ";
 
 /**
  * Tab and Shift-Tab over the selected lines.
@@ -215,6 +216,7 @@ const INDENT = "  ";
  * Indenting by hand with spaces is the single most annoying thing about
  * writing nested bullets, so Tab shifts whole lines rather than inserting a
  * character. Outdent removes up to one indent's worth of leading space.
+ * Under a numbered item a step is to the item's text (see lib/listIndent.ts).
  */
 export function indentLines(
   text: string,
@@ -230,18 +232,24 @@ export function indentLines(
   const after = text.slice(to);
   const lines = text.slice(from, to).split("\n");
 
+  // Under a numbered item one step is to the item's text, not two spaces:
+  // two would leave a bullet short of nesting in "1. " (#43). The first
+  // line decides the step and every selected line moves by it.
+  const step = outdent ? outdentStep(text, from) : indentStep(text, from);
+
   let firstDelta = 0;
   let total = 0;
   const shifted = lines.map((line, i) => {
     if (outdent) {
-      const lead = /^[ \t]{1,2}/.exec(line)?.[0] ?? "";
-      if (i === 0) firstDelta = -lead.length;
-      total -= lead.length;
-      return line.slice(lead.length);
+      const room = /^[ \t]*/.exec(line)![0].length;
+      const cut = Math.min(step, room);
+      if (i === 0) firstDelta = -cut;
+      total -= cut;
+      return line.slice(cut);
     }
-    if (i === 0) firstDelta = INDENT.length;
-    total += INDENT.length;
-    return INDENT + line;
+    if (i === 0) firstDelta = step;
+    total += step;
+    return " ".repeat(step) + line;
   });
 
   return {

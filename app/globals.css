@@ -805,6 +805,9 @@ input[type="range"].range-sov::-webkit-slider-thumb {
 .prose-notes li { margin: 4px 0; }
 .prose-notes ul { list-style: disc; }
 .prose-notes ol { list-style: decimal; }
+/* Bullets indented under a numbered item count i, ii, iii (#43). Only that
+   level: bullets under those go back to discs. */
+.prose-notes ol > li > ul { list-style: lower-roman; }
 .prose-notes li::marker { color: var(--color-n-400); }
 
 /* GFM task lists */

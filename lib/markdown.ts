@@ -2,6 +2,7 @@ import { Marked } from "marked";
 import hljs from "highlight.js";
 import DOMPurify from "isomorphic-dompurify";
 import katex from "katex";
+import { nestUnderNumbers } from "./listIndent";
 import { mentionHref, linkDomain, parseIssueRef, type MentionKind } from "./mentions";
 
 /**
@@ -86,7 +87,7 @@ const columns = {
     return { type: "columns", raw: m[0], left, right };
   },
   renderer(token: { left: string; right: string }) {
-    const cell = (md: string) => marked.parse(md, { async: false }) as string;
+    const cell = (md: string) => marked.parse(nestUnderNumbers(md), { async: false }) as string;
     return `<div class="md-columns"><div>${cell(token.left)}</div><div>${cell(token.right)}</div></div>`;
   },
 };
@@ -116,7 +117,7 @@ const callout = {
     const title = token.title
       ? `<p class="md-callout-title">${marked.parseInline(token.title, { async: false }) as string}</p>`
       : "";
-    const body = token.body ? (marked.parse(token.body, { async: false }) as string) : "";
+    const body = token.body ? (marked.parse(nestUnderNumbers(token.body), { async: false }) as string) : "";
     return `<div class="md-callout">${title}${body}</div>`;
   },
 };
@@ -205,7 +206,8 @@ export function renderMarkdown(md: string): string {
     rendered.set(md, hit);
     return hit;
   }
-  const raw = marked.parse(md, { async: false }) as string;
+  // A bullet tabbed under "1. " is two spaces in, one short of nesting (#43).
+  const raw = marked.parse(nestUnderNumbers(md), { async: false }) as string;
   const html = DOMPurify.sanitize(raw, {
     ADD_ATTR: ["id", "class", "target", "rel"],
   });
