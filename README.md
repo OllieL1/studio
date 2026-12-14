@@ -362,7 +362,8 @@ destroys completion state, sessions or tasks you added yourself.
 
 ## Running from the USB stick
 
-The stick (`STUDIO`, FAT32 so both Mac and Windows can use it) carries a
+The stick (a SanDisk labelled `STUDIO`, FAT32 so both Mac and Windows can use
+it; a Lexar until 14/12/2026) carries a
 production build of the site, Node for both machines, and **the live
 database**. Nothing needs installing on either computer.
 
