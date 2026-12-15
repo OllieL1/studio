@@ -98,7 +98,7 @@ export function DueSoonBanner({ initial }: { initial: DueSoon[] | null }) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-5 pt-4 sm:px-8" role="region" aria-label="Due soon">
+    <div className="mx-auto w-full max-w-[1180px] px-5 pt-4 sm:px-8 print:hidden" role="region" aria-label="Due soon">
       <ul className="space-y-2">
         {shown.map((t) => (
           <DueRow

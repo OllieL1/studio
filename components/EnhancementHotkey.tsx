@@ -64,7 +64,7 @@ export function EnhancementHotkey() {
       {open && <Composer onClose={() => setOpen(false)} onSaved={saved} />}
       {notice && (
         <Portal>
-          <div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-[66] flex justify-center px-4" role="status" aria-live="polite">
+          <div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-[66] flex justify-center px-4 print:hidden" role="status" aria-live="polite">
             <div
               className={clsx(
                 notice.leaving ? "animate-sink-out" : "animate-rise-in",

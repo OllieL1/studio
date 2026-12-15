@@ -358,5 +358,13 @@
     "status": "done",
     "note": "Lettered lists work like numbered ones. Type \"a. \" and write; Enter gives \"b. \", then \"c. \" and so on. A checkbox carries on, and Enter on an empty item steps out a level, then out of the list. They nest by the same rules as numbers: Tab under \"a. text\" goes to the text (three spaces), Shift-Tab comes back out in one step, and bullets under a lettered item count i, ii, iii. They render as a., b., c. in the note and in the PDF, and a list started at \"c.\" counts from c. The [ menu has \"Alphabetical list\" (also found by typing abc, letter or alpha).\n\nCaveats: lowercase only, so \"I. Introduction\" or \"A. Smith said\" stay as text. In Markdown mode, a lettered list can only start straight after a line of text if it starts at \"a.\" (like \"1.\"); otherwise it needs a blank line before it. Lists stop at \"z.\" rather than going on to \"aa.\".",
     "at": "2026-12-09T20:04:46.594Z"
+  },
+  {
+    "id": "cmxosbulz002z15o07czh29d3",
+    "number": 46,
+    "title": "the sovrano work pill appears in the cv pdf screenshot. this should not happen.",
+    "status": "done",
+    "note": "The Sovrano chip (and its toast) is a fixed overlay that nothing told to stay off paper, so the CV's print stylesheet left it sitting in the bottom-left of the sheet. It's now print:hidden, along with the other things that float over a page: Studio's study timer bar, the due-soon banner and the ⌥Q toast - so they stay out of the notes PDF too. Checked by printing /livio/cv to PDF before and after: the chip is gone, the sheet still fits one page. Nothing to do differently - Export PDF as before.",
+    "at": "2026-12-15T14:25:27.313Z"
   }
 ]
