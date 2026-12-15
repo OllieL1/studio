@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { readTaskNotes, saveNotes } from "@/app/actions";
 import {
   applyInsert, autoArrow, caretLine, filterInserts, joinBlocks, listContinuation, quoteContinuation,
-  classify, indentLines, newId, retype, sourceOffset, splitBlocks, type Block, type Insert,
+  blockAt, blockStart, classify, indentLines, newId, retype, sourceOffset, splitBlocks, type Block, type Insert,
 } from "@/lib/editor/blocks";
+import { caretTop, offsetAtY, restoreAnchor } from "@/lib/editor/keepInView";
 import { clsx } from "@/lib/clsx";
 import { InsertMenu } from "./InsertMenu";
 import { MentionMenu } from "./MentionMenu";
@@ -703,19 +704,115 @@ export function LiveEditor({
 
   /* ── Raw mode ─────────────────────────────────────────────────────────── */
 
+  // ⌥M keeps your place (#44). Switching used to drop the caret and leave
+  // the page wherever the new layout put it - usually the top. Where you were
+  // is noted as an offset into the note's markdown (the one thing both modes
+  // share), plus where on screen it was: the caret if you were typing, else
+  // the start of the block across the middle of the screen.
+  const liveRoot = useRef<HTMLDivElement>(null);
+  const modeSwitch = useRef<{ offset: number; caret: boolean; screenY: number } | null>(null);
+  const seenRaw = useRef(raw);
+  if (seenRaw.current !== raw) {
+    // Read during render on purpose: it's the last moment the old mode's DOM
+    // is still on screen. Idempotent, so a second render doesn't redo it.
+    seenRaw.current = raw;
+    modeSwitch.current = raw ? placeInLive() : placeInRaw();
+  }
+
+  function placeInLive() {
+    const list = blocksRef.current;
+    const el = areaRef.current;
+    if (el && document.activeElement === el && activeId) {
+      const i = list.findIndex((b) => b.id === activeId);
+      if (i >= 0) {
+        // The textarea shows @mentions short; the markdown has them in full.
+        const into = expandMentions(el.value.slice(0, el.selectionStart), compactMentions(list[i].text).tokens).length;
+        return { offset: blockStart(list, i) + into, caret: true, screenY: el.getBoundingClientRect().top + caretTop(el) };
+      }
+    }
+    const rows = Array.from(liveRoot.current?.querySelectorAll<HTMLElement>(":scope > [data-block]") ?? []);
+    const middle = window.innerHeight / 2;
+    let best = -1;
+    let distance = Infinity;
+    rows.forEach((row, i) => {
+      const r = row.getBoundingClientRect();
+      if (!r.height) return;
+      const d = r.top <= middle && r.bottom >= middle ? 0 : Math.min(Math.abs(r.top - middle), Math.abs(r.bottom - middle));
+      if (d < distance) [best, distance] = [i, d];
+    });
+    if (best < 0) return null;
+    return { offset: blockStart(list, best), caret: false, screenY: rows[best].getBoundingClientRect().top };
+  }
+
+  function placeInRaw() {
+    const el = rawRef.current;
+    if (!el) return null;
+    const top = el.getBoundingClientRect().top;
+    if (document.activeElement === el) {
+      return { offset: el.selectionStart, caret: true, screenY: top + caretTop(el, el.selectionStart) };
+    }
+    // Not typing: the block holding the line across the middle, by its start.
+    const blocks = splitBlocks(el.value);
+    const start = blockStart(blocks, blockAt(blocks, offsetAtY(el, window.innerHeight / 2)).index);
+    return { offset: start, caret: false, screenY: top + caretTop(el, start) };
+  }
+
+  /** After the new mode has laid out (two frames: React's commit, then the textarea's fit). */
+  const afterLayout = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
+
   // Switching modes converts in whichever direction is needed; the markdown
   // is the only thing that crosses between them.
   const wasRaw = useRef(raw);
   useEffect(() => {
     if (wasRaw.current === raw) return;
     wasRaw.current = raw;
+    const place = modeSwitch.current;
+    modeSwitch.current = null;
     if (raw) {
       setRawText(joinBlocks(blocksRef.current));
+      if (place) {
+        afterLayout(() => {
+          const el = rawRef.current;
+          if (!el) return;
+          if (place.caret) {
+            el.focus({ preventScroll: true });
+            el.setSelectionRange(place.offset, place.offset);
+          }
+          restoreAnchor({ el, caret: place.caret, at: place.offset, screenY: place.screenY });
+        });
+      }
     } else {
+      const before = blocksRef.current;
       const next = splitBlocks(rawText);
       commit(next);
-      setActiveId(null);
-      void render(next);
+      // Blocks come back with new ids; any whose text is unchanged keeps its
+      // HTML now, so the note isn't drawn empty (and short) while the rest render.
+      setHtml((h) => {
+        const byText = new Map(before.map((b) => [b.text, h[b.id]]));
+        return { ...h, ...Object.fromEntries(next.flatMap((b) => (byText.get(b.text) !== undefined ? [[b.id, byText.get(b.text)!]] : []))) };
+      });
+      const at = place ? blockAt(next, place.offset) : null;
+      if (place?.caret && at) {
+        // Reopen the block the caret was in, at the same spot (in the
+        // textarea's short-mention terms) - the activeId effect puts it there.
+        const b = next[at.index];
+        anchorRef.current = at.index;
+        caretTarget.current = compactMentions(b.text.slice(0, at.offset)).text.length;
+        setActiveId(b.id);
+      } else {
+        setActiveId(null);
+      }
+      const land = () => {
+        if (!place || !at) return;
+        const el = place.caret
+          ? areaRef.current
+          : liveRoot.current?.querySelectorAll<HTMLElement>(":scope > [data-block]")[at.index];
+        if (el) restoreAnchor({ el, caret: place.caret, screenY: place.screenY });
+      };
+      afterLayout(land);
+      // Edited blocks render on the server; land again once they're in, in
+      // case they changed height. Already in place, this moves nothing.
+      void render(next).then(() => afterLayout(land));
     }
   }, [raw, rawText, render, commit]);
 
@@ -806,7 +903,7 @@ export function LiveEditor({
   };
 
   return (
-    <div className={clsx("relative", nested ? "pb-0" : minimal ? "pb-24" : "pb-10")}>
+    <div ref={liveRoot} className={clsx("relative", nested ? "pb-0" : minimal ? "pb-24" : "pb-10")}>
       {conflictBanner}
       {blocks.map((b, i) => {
         // The textarea shows and types against this shorthand, never the

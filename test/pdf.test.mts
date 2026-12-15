@@ -8,7 +8,7 @@ import { buildNotesPdf, type PdfNote } from "../lib/pdf/notes";
 import { buildSovranoPdf } from "../lib/pdf/sovrano";
 import { measureMath } from "../lib/pdf/math";
 import { newDoc, MARGIN } from "../lib/pdf/doc";
-import { listDepth, notesStyle, parseInline, renderMarkdown, taskItem, wrapCode } from "../lib/pdf/markdown";
+import { listDepth, listMarker, notesStyle, parseInline, renderMarkdown, taskItem, wrapCode } from "../lib/pdf/markdown";
 import { byDayOfWeek, byHourOfDay, byLocation, bySubject, focusByLength, focusDistribution, headline, rollingMean, type StatSession } from "../lib/stats";
 
 const tests: [string, () => Promise<void>][] = [];
@@ -478,6 +478,22 @@ test("lists: depth counts indent steps, whatever the step", async () => {
   assert.deepEqual(depths(["", "   ", "      "]), [0, 1, 2], "three under a number");
   assert.deepEqual(depths(["", "    ", "        ", "    ", ""]), [0, 1, 2, 1, 0], "four, and back out");
   assert.deepEqual(depths(["", "\t", "\t\t"]), [0, 1, 2], "tabs");
+});
+
+// #43: bullets directly under a numbered item are i, ii, iii, as in the editor.
+test("list markers: bullets under a number count in roman numerals", async () => {
+  const levels: { ordered: boolean; bullets: number }[] = [];
+  const marks = ([[0, "1"], [1, null], [1, null], [2, null], [0, "2"], [1, null]] as const)
+    .map(([depth, n]) => listMarker(levels, depth, n));
+  assert.deepEqual(marks, ["1.", "i.", "ii.", "▪", "2.", "i."]);
+  const plain: { ordered: boolean; bullets: number }[] = [];
+  assert.deepEqual([0, 1].map((d) => listMarker(plain, d, null)), ["•", "◦"], "bullets under bullets are unchanged");
+});
+
+// #45: a lettered item prints its letter.
+test("list markers: a letter prints as itself", async () => {
+  const levels: { ordered: boolean; bullets: number }[] = [];
+  assert.deepEqual(([[0, "a"], [1, null], [0, "b"]] as const).map(([d, n]) => listMarker(levels, d, n)), ["a.", "i.", "b."]);
 });
 
 const squash = (s: string) => s.replace(/\s+/g, "");

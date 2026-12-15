@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 /**
  * Notes as a PDF. `?ids=` exports just those notes; without it, all of
  * Nexus. A single note is one document with no cover. Each is headed with
- * its course and, for a task's note, the task.
+ * its course and, for a task's note, the task. `?download=1` sends it as a
+ * file to save rather than a page to open.
  */
 export async function GET(req: NextRequest) {
   const ids = req.nextUrl.searchParams.get("ids")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
@@ -56,8 +57,8 @@ export async function GET(req: NextRequest) {
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      // Inline so it opens in a tab; the browser's own save button handles the rest.
-      "Content-Disposition": `inline; filename="${name || "notes"}-${toISODate(new Date())}.pdf"`,
+      // Inline opens it in a tab (Nexus's bundle export); a note's own button downloads it.
+      "Content-Disposition": `${req.nextUrl.searchParams.get("download") ? "attachment" : "inline"}; filename="${name || "notes"}-${toISODate(new Date())}.pdf"`,
       "Cache-Control": "no-store",
     },
   });
