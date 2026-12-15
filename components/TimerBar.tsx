@@ -84,7 +84,7 @@ export function TimerBar({
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2.5 px-4 pb-5">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2.5 px-4 pb-5 print:hidden">
         <NowPlaying np={np} />
         <div
           className={clsx(

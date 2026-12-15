@@ -28,6 +28,8 @@ const OUT_MS = 240;
  * reload or a crash can't lose it. Starting either timer pauses the other
  * (lib/sovranoData.ts).
  *
+ * Never on paper: `print:hidden` keeps it out of the CV and notes PDFs.
+ *
  * `stacked` lifts it above Studio's centred bar on a phone, where the two
  * would otherwise overlap.
  */
@@ -130,7 +132,7 @@ export function SovranoBar({
     <>
       <div
         className={clsx(
-          "pointer-events-none fixed left-0 z-50 flex px-4",
+          "pointer-events-none fixed left-0 z-50 flex px-4 print:hidden",
           stacked ? "bottom-[84px] sm:bottom-5" : "bottom-5",
         )}
       >
@@ -206,7 +208,7 @@ export function SovranoBar({
         <Portal>
           {/* Above lecture focus mode (z-60/65) like ⌥S's notice; below dialogs. */}
           <div
-            className={clsx("pointer-events-none fixed left-0 z-[66] flex px-4", stacked ? "bottom-[132px] sm:bottom-[68px]" : "bottom-[68px]")}
+            className={clsx("pointer-events-none fixed left-0 z-[66] flex px-4 print:hidden", stacked ? "bottom-[132px] sm:bottom-[68px]" : "bottom-[68px]")}
             role="status"
             aria-live="polite"
           >
